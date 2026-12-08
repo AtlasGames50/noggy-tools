@@ -28,7 +28,7 @@ function finishLogical(force=false){if(!row.length&&!force)return;if(used>TW){co
 if(row.reduce((n,d)=>n+minWidth(d),0)<=TW){let remaining=TW,remainingWeight=used;row=row.map((d,i)=>{const minRest=row.slice(i+1).reduce((n,x)=>n+minWidth(x),0),w=i===row.length-1?remaining:Math.max(minWidth(d),Math.min(remaining-minRest,Math.floor(d.w/remainingWeight*remaining)));remaining-=w;remainingWeight-=d.w;return {...d,w,l:Math.min(d.l,Math.floor(w*.58),w-22)}});used=TW}
 else{const original=row;row=[];used=0;for(let i=0;i<original.length;i++){const d=original[i],pair=original[i+1]?.label==='TEL'&&d.label!=='TEL'?[d,original[++i]]:[d],w=pair.reduce((n,x)=>n+x.w,0);if(used+w>TW)finishRow();row.push(...pair);used+=w}}}finishRow(force)}
 for(const r of crew){if(explicit){const next=Number(r.row)||logical;while(logical<next){finishLogical(true);logical++}}
-if(r.first){appendCells([{label:'1st',key:'ac',w:150,l:40,fit:true},{label:'TEL',key:'acTel',w:144,l:34,fit:true}]);continue}
+if(r.first){const cells=[{label:'1st',key:'ac',w:150,l:40,fit:true}];if(m.acTelVisible!==false)cells.push({label:'TEL',key:'acTel',w:144,l:34,fit:true});appendCells(cells);continue}
 if(!str(r.role).trim())continue;/* An explicitly added DIT must print even if the name and optional phone are blank. */
 font(ctx,10,true);const label=Math.min(100,Math.max(33,Math.ceil(ctx.measureText(r.role).width)+12));const name=isCameraRole(r.role)||r.role==='DIT'?honor(r.name,'氏'):str(r.name);font(ctx,11);const w=Math.min(182,Math.max(116,label+Math.ceil(ctx.measureText(name).width)+14));
 const cells=[{label:r.role,value:name,w,l:Math.min(label,w-32),fit:true}];if(str(r.tel).trim())cells.push({label:'TEL',value:r.tel,w:164,l:34,fit:true});appendCells(cells)}
