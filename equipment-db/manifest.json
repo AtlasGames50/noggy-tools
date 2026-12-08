@@ -1,0 +1,234 @@
+{
+  "schema": 1,
+  "version": "2026-12-08-initial",
+  "source": "機材一覧!A2:E46322",
+  "count": 39747,
+  "companyCount": 23,
+  "files": [
+    {
+      "company": "CRANK",
+      "count": 1212,
+      "path": "equipment-db/a-01.json",
+      "sha": "5031217fdf445e51b0086d934dd5d45302cb4b93",
+      "bytes": 186269
+    },
+    {
+      "company": "I7",
+      "count": 576,
+      "path": "equipment-db/a-02.json",
+      "sha": "3c82efce735f7a282501854830b61f22f7aa07d3",
+      "bytes": 65715
+    },
+    {
+      "company": "NAC",
+      "count": 296,
+      "path": "equipment-db/a-03.json",
+      "sha": "8afb1be4486e04d83fa3a7cdcf3eaddcc31b8b8b",
+      "bytes": 33815
+    },
+    {
+      "company": "Tecs",
+      "count": 2751,
+      "path": "equipment-db/a-04.json",
+      "sha": "4a7e671b435b680447fc752820653705f8dc8c89",
+      "bytes": 311444
+    },
+    {
+      "company": "TOC",
+      "count": 1956,
+      "path": "equipment-db/a-05.json",
+      "sha": "ee2d6d1df40c984e64fb44a3615144a1f35c5e47",
+      "bytes": 227354
+    },
+    {
+      "company": "TOGO",
+      "count": 100,
+      "path": "equipment-db/a-06.json",
+      "sha": "2a5b10e1c2d5e95427ecaf83b31570cc9cee8f4e",
+      "bytes": 12070
+    },
+    {
+      "company": "ｱｰｸ",
+      "count": 1360,
+      "path": "equipment-db/a-07.json",
+      "sha": "d371147abb20c7279b63d0f5dc08d4e5b76fe990",
+      "bytes": 167856
+    },
+    {
+      "company": "イングス",
+      "count": 702,
+      "path": "equipment-db/a-08.json",
+      "sha": "fbf2f09c623992040661f6d86099b4d714c91247",
+      "bytes": 88625
+    },
+    {
+      "company": "ﾄｸｼｭ",
+      "count": 562,
+      "path": "equipment-db/a-09.json",
+      "sha": "c3de27bd522e67121e3dbbffc1ed1eef3ea2d05b",
+      "bytes": 100412
+    },
+    {
+      "company": "ﾊﾟﾝﾀﾞ",
+      "count": 11276,
+      "path": "equipment-db/a-10.json",
+      "sha": "587a4faaa57a2e0c5271f362c2bb865920b22957",
+      "bytes": 2108700
+    },
+    {
+      "company": "ﾋﾟｸﾄ",
+      "count": 303,
+      "path": "equipment-db/a-11.json",
+      "sha": "1526f5d9b713d4006b74f1a8e118fdef6c8eeab3",
+      "bytes": 24375
+    },
+    {
+      "company": "ﾋﾞﾃﾞｻｰ",
+      "count": 2006,
+      "path": "equipment-db/a-12.json",
+      "sha": "bfd5006b61451fb0f4a8208ef53620e07e828f07",
+      "bytes": 249602
+    },
+    {
+      "company": "ﾏｯｸﾚｲ",
+      "count": 460,
+      "path": "equipment-db/a-13.json",
+      "sha": "2e080a20a78163136b8979d5024a6d58df617085",
+      "bytes": 39145
+    },
+    {
+      "company": "ﾏｯﾌﾟﾚﾝﾀﾙ",
+      "count": 440,
+      "path": "equipment-db/a-14.json",
+      "sha": "4d5d421fe602e1b9141de67f90f745b31b382fe4",
+      "bytes": 73439
+    },
+    {
+      "company": "ﾏｯﾌﾟﾚﾝﾀﾙ",
+      "count": 1744,
+      "path": "equipment-db/b-01.json",
+      "sha": "47d21694878cc2a49d7bd476baff67dbf17e9a6f",
+      "bytes": 274204
+    },
+    {
+      "company": "ﾒﾃﾞｨｱﾘｰｽ",
+      "count": 3040,
+      "path": "equipment-db/b-02.json",
+      "sha": "2c0d9e6dc1f21a6187b186cec462b24f2fca6ebf",
+      "bytes": 520861
+    },
+    {
+      "company": "ﾗｲﾄｱｯﾌﾟ",
+      "count": 2400,
+      "path": "equipment-db/b-03.json",
+      "sha": "07f67b47575a88afafa114970cc282fd425afb87",
+      "bytes": 383568
+    },
+    {
+      "company": "映像",
+      "count": 118,
+      "path": "equipment-db/b-04.json",
+      "sha": "a8860b7d1540b7f93fd674aab4d2cad3670f4a22",
+      "bytes": 16506
+    },
+    {
+      "company": "小輝",
+      "count": 2588,
+      "path": "equipment-db/b-05.json",
+      "sha": "1c565555f1bdf9545d3c1e0bccf2726848c31315",
+      "bytes": 268995
+    },
+    {
+      "company": "西尾",
+      "count": 331,
+      "path": "equipment-db/b-06.json",
+      "sha": "a0336bc4dd570340b398463c2e2201e1701a29ed",
+      "bytes": 80263
+    },
+    {
+      "company": "東京ｶﾒﾗ",
+      "count": 767,
+      "path": "equipment-db/b-07.json",
+      "sha": "1ce53010a18a93dd3c9964b03074e2c4382f6aff",
+      "bytes": 117386
+    },
+    {
+      "company": "東北新社",
+      "count": 929,
+      "path": "equipment-db/b-08.json",
+      "sha": "7e73734724860cea973e431c44871a4c2bc0cc4a",
+      "bytes": 135125
+    },
+    {
+      "company": "東洋",
+      "count": 1263,
+      "path": "equipment-db/b-09.json",
+      "sha": "86ccd31afd59a42accfa15c8d36f9d9b12897be0",
+      "bytes": 207086
+    },
+    {
+      "company": "優美",
+      "count": 2405,
+      "path": "equipment-db/b-10.json",
+      "sha": "4c98d046b5c23a1720df6e4198fb640192892c49",
+      "bytes": 314911
+    },
+    {
+      "company": "ﾄｸｼｭ",
+      "count": 13,
+      "path": "equipment-db/b-11.json",
+      "sha": "293bcb6102b804468ec2fcc64b4d85aa4d758260",
+      "bytes": 2353
+    },
+    {
+      "company": "Tecs",
+      "count": 62,
+      "path": "equipment-db/b-12.json",
+      "sha": "6b353fc509b452d63ec92c4a2ba4c26e6c629227",
+      "bytes": 7539
+    },
+    {
+      "company": "TOC",
+      "count": 35,
+      "path": "equipment-db/b-13.json",
+      "sha": "f52685da5c9d315ed3492d9e0a0d7de4ad98fba5",
+      "bytes": 4270
+    },
+    {
+      "company": "CRANK",
+      "count": 7,
+      "path": "equipment-db/b-14.json",
+      "sha": "0170110c395197bd0aa36d46850b7bafd93d2f91",
+      "bytes": 1235
+    },
+    {
+      "company": "ﾋﾞﾃﾞｻｰ",
+      "count": 24,
+      "path": "equipment-db/b-15.json",
+      "sha": "508e03f2870a34e92db1ec8564aa4c9218fd4349",
+      "bytes": 3002
+    },
+    {
+      "company": "ｱｰｸ",
+      "count": 19,
+      "path": "equipment-db/b-16.json",
+      "sha": "2d71a905f031c6a5c267732c61d308b1f6332d3d",
+      "bytes": 2497
+    },
+    {
+      "company": "イングス",
+      "count": 2,
+      "path": "equipment-db/b-17.json",
+      "sha": "8183a66d1ddadfd19b4b5ad3edefe2e781476b57",
+      "bytes": 204
+    }
+  ],
+  "columns": [
+    "会社名",
+    "カテゴリー",
+    "機材名",
+    "単価",
+    "商品URL"
+  ],
+  "missingURL": 1761
+}
