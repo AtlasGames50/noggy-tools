@@ -72,6 +72,28 @@ window.addEventListener('blur',()=>finishDrag(false));
 
 
 function setEditing(next){editing=!!next;$('orderTable').classList.toggle('viewMode',!editing);$('orderTable').classList.toggle('editMode',editing);const table=$('orderTable'),cg=table.querySelector('colgroup'),head=table.tHead.rows[0];cg.querySelector('.del')?.remove();head.querySelector('.deleteCell')?.remove();if(editing){const col=document.createElement('col');col.className='del';cg.prepend(col);const th=document.createElement('th');th.className='deleteCell';th.setAttribute('aria-label','削除');head.prepend(th)}$('finishEdit').hidden=!editing;$('rowModeLabel').textContent=editing?'編集中':'空行自動追加';$('editRows').querySelector('span').textContent=editing?'編集を終了':'編集';renderRows()}
+// Independent persistent action order for each page. Long-press to reorder without triggering an action.
+const menuOrderKey='noggy-tools-action-order-v1';
+const menuDefaults={order:['editRows','transferList','print','saveImage','resetOrder'],list:['listImage','listPdf','resetList']};
+function normalizeMenuOrder(saved,defaults){const known=new Set(defaults),out=[];for(const id of Array.isArray(saved)?saved:[])if(known.has(id)&&!out.includes(id))out.push(id);for(const id of defaults)if(!out.includes(id))out.push(id);return out}
+let storedMenuOrder={};try{storedMenuOrder=JSON.parse(localStorage.getItem(menuOrderKey)||'{}')||{}}catch{}
+const menuOrder={order:normalizeMenuOrder(storedMenuOrder.order,menuDefaults.order),list:normalizeMenuOrder(storedMenuOrder.list,menuDefaults.list)};
+function saveMenuOrder(){try{localStorage.setItem(menuOrderKey,JSON.stringify(menuOrder))}catch{}}
+function bindMenuOrder(kind,group){
+ for(const id of menuOrder[kind])group.appendChild($(id));
+ let pending=null,suppressUntil=0;
+ function commit(){menuOrder[kind]=Array.from(group.children).filter(el=>el.classList.contains('menuItem')).map(el=>el.id);saveMenuOrder()}
+ function stop(e,cancel=false){const d=pending;if(!d||e&&e.pointerId!==d.id)return;pending=null;clearTimeout(d.timer);if(d.active){d.item.classList.remove('menuReordering');group.classList.remove('menuSorting');if(cancel){for(const id of menuOrder[kind])group.appendChild($(id))}else commit();suppressUntil=Date.now()+500;try{if(group.hasPointerCapture(d.id))group.releasePointerCapture(d.id)}catch{}}else if(d.moved)suppressUntil=Date.now()+500}
+ group.addEventListener('pointerdown',e=>{const item=e.target.closest('.menuItem');if(!item||item.parentElement!==group||e.button!==0||pending)return;const d={item,id:e.pointerId,x:e.clientX,y:e.clientY,active:false,moved:false,timer:null};pending=d;d.timer=setTimeout(()=>{if(pending!==d||!$('sideMenu').open)return;d.active=true;item.classList.add('menuReordering');group.classList.add('menuSorting');try{group.setPointerCapture(d.id)}catch{}},350)});
+ group.addEventListener('pointermove',e=>{const d=pending;if(!d||e.pointerId!==d.id)return;if(!d.active){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>9){d.moved=true;clearTimeout(d.timer)}return}e.preventDefault();const others=Array.from(group.children).filter(el=>el!==d.item&&el.classList.contains('menuItem'));const before=others.find(el=>e.clientY<el.getBoundingClientRect().top+el.getBoundingClientRect().height/2)||null;if(before!==d.item.nextElementSibling)group.insertBefore(d.item,before)});
+ group.addEventListener('pointerup',e=>stop(e));group.addEventListener('pointercancel',e=>stop(e,true));group.addEventListener('lostpointercapture',e=>{if(e.target===group)stop(e,true)});
+ group.addEventListener('pointerleave',e=>{if(pending&&!pending.active&&e.pointerId===pending.id){pending.moved=true;stop(e,true)}});
+ group.addEventListener('click',e=>{if(pending?.active||Date.now()<suppressUntil){e.preventDefault();e.stopImmediatePropagation();suppressUntil=0}},true);
+ group.addEventListener('contextmenu',e=>{if(e.target.closest('.menuItem'))e.preventDefault()});
+ group.addEventListener('keydown',e=>{const item=e.target.closest('.menuItem');if(!item||!e.altKey||!['ArrowUp','ArrowDown'].includes(e.key))return;const target=e.key==='ArrowUp'?item.previousElementSibling:item.nextElementSibling;if(!target)return;e.preventDefault();if(e.key==='ArrowUp')group.insertBefore(item,target);else group.insertBefore(item,target.nextElementSibling);commit();item.focus()});
+ $('sideMenu').addEventListener('close',()=>stop(null,true));
+}
+bindMenuOrder('order',$('orderMenuActions'));bindMenuOrder('list',$('listMenuActions'));
 const actionPosition={order:{x:1,y:.5},list:{x:1,y:.5}};
 try{const saved=JSON.parse(localStorage.getItem('noggy-action-position')||'{}');for(const k of ['order','list'])if(Number.isFinite(saved[k]?.x)&&Number.isFinite(saved[k]?.y))actionPosition[k]=saved[k]}catch{}
 const actionClamp=(v)=>Math.max(0,Math.min(1,v));
