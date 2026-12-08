@@ -45,3 +45,9 @@ html,body{touch-action:manipulation;overscroll-behavior:none}input,textarea{font
 
 /* Long-press reorder: keep the action rows compact, with a subtle grip hint. */
 #sideMenu .menuItem{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#sideMenu .menuArrow{display:block;margin-left:auto;color:#9aafb0;font-size:15px;line-height:1;flex:none;opacity:.75}#sideMenu .menuItem.menuReordering{background:#e0efec;box-shadow:inset 0 0 0 1px #79aaa7;cursor:grabbing}#sideMenu .menuSorting .menuItem:not(.menuReordering){opacity:.75}#sideMenu .menuSorting .menuArrow{opacity:1}
+
+/* Clean header and compact title-less preview. Keep selection only in keyboard text fields. */
+html,body,body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.nf-dialog input:not([type=range]):not([type=color]):not([type=checkbox]):not([type=radio]),.nf-dialog textarea,.nf-dialog [contenteditable=true]{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}
+header .reloadApp{width:36px;height:36px;flex:0 0 36px;border:1px solid #c5d9d0;background:#f2f7f4;color:#34796e;border-radius:10px;box-shadow:0 1px 2px #27463b0b;transition:background .15s ease,transform .15s ease}header .reloadApp svg{width:19px;height:19px;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}header .reloadApp:active:not(:disabled){background:#e0eee7;transform:scale(.96)}header #update{border-radius:10px;min-height:36px;font-weight:650}header .brand{line-height:1.2}.floatingPreview.collapsed .floatingPreviewHead{gap:0;justify-content:space-between}.floatingPreview.collapsed .floatingPreviewTitle{min-width:0;flex:1}.project{padding-bottom:8px}
+@media(max-width:360px){header .reloadApp{width:34px;height:34px;flex-basis:34px}header #update{min-height:34px}}
