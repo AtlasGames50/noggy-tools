@@ -1,0 +1,35 @@
+'use strict';
+const NoggyList=(()=>{
+const ids=['CAMERA','LENSES','ACCESSORISE','FILTERS','MONITORS','BATTERY','未分類'];
+const labels={CAMERA:'CAMERA',LENSES:'LENSES',ACCESSORISE:'ACCESSORISE',FILTERS:'FILTERS',MONITORS:'MONITORS',BATTERY:'BATTERY','未分類':'未分類（転記先を選択）'};
+const $=id=>document.getElementById(id),str=v=>String(v??''),norm=v=>str(v).normalize('NFKC').toLowerCase();
+const esc=v=>str(v).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+let hooks,view=false,state={items:[],meta:{},transferredAt:''},company='',queue=Promise.resolve();
+function classify(row){
+ const c=norm(row.category),n=norm(row.name);
+ if(/モニター\s*(?:用)?スタンド|monitor\s*(?:stand|floor stand)/.test(n)||/^(?:モニタースタンド|monitor stands?)$/.test(c))return 'MONITORS';
+ if(/teradek\s*bolt|(?:^|\s)bolt\s*(?:[0-9]|lt|xt|4k|6|rx|tx)|cineview|映像伝送|ワイヤレストランスミッター|映像送受信|ビデオ伝送|wireless\s*video|トランスミッタ|レシーバー|受信機|送信機/.test(n)||/トランスミッタ|映像伝送|映像送受信|ビデオ伝送|wireless\s*video/.test(c)&&!/モニタ/.test(c))return 'ACCESSORISE';
+ if(/マットボックス|matte\s*box|フォーカスモーター|follow\s*focus|フォローフォーカス|レンズサポート|lens\s*support|マウント変換|マウントアダプター|フィルターホルダー|filter\s*holder|フィルタートレイ|filter\s*tray|レンズキャップ|lens\s*cap|モニター(?:アーム|マウント|フード|ブラケット|ケージ|ケース|カバー|用ケーブル)|monitor\s*(?:arm|mount|hood|bracket|cage|case)|(?:^|\s)(?:arm|bracket|cage|hood)(?:\s|$)/.test(n))return 'ACCESSORISE';
+ if(/(?:black\s*)?pro[\s-]*mist|glimmerglass|black\s*satin|pearlescent|(?:^|[\s(/])(?:nd|irnd|cpl)(?:[\s\d./-]|$)|ndフィルター|偏光フィルター|ディフュージョンフィルター/.test(n))return 'FILTERS';
+ if(/バッテリー|battery|充電器|charger|vマウント電源|acアダプター|電源ケーブル|電源分配/.test(n))return 'BATTERY';
+ if(/アクセサリ|accessor|サポート|リグ|rig|三脚|一脚|tripod|プレート|plate|ケーブル|cable|マウント|mount|ケース|case|アーム|クランプ|clamp|スタンド|stand|ヘッド|雲台|メディア|記録媒体|カードリーダー|リモート|フォーカス|マットボックス|matte\s*box|ドリー|スライダー|システム機器|分配器|コンバーター|変換器/.test(c)||/三脚|一脚|tripod|sd[iｉ]\s*分配|aja\s*3gda|sachtler|マットボックス|ケーブル|cable|プレート|plate|クランプ|clamp/.test(n))return 'ACCESSORISE';
+ if(/フィルタ|filter/.test(c))return 'FILTERS';
+ if(/バッテリ|battery|充電|電源|power/.test(c))return 'BATTERY';
+ if(/モニター|モニタ\b|monitor|smallhd\s*(?:cine|ultra|indie|focus|[357]|702|703)|tvlogic\s*(?:lvm|vfm|f[- ]?\d)|portkeys\s*(?:bm|lh|pt|hs)|atomos\s*(?:ninja|shogun|shinobi)/.test(n)&&!/用|adapter|accessor|parts|ケーブル|ケージ|ケース/.test(n))return 'MONITORS';
+ if(/^(?:モニター|モニタ|monitor|monitors|液晶モニター|有機elモニター|オンボードモニター|カメラモニター|ビデオモニター)$/.test(c)&&!/用|フード|アーム|マウント|ケーブル|アダプター/.test(n))return 'MONITORS';
+ if(/レンズ|lenses|lens|単玉|単焦点|ズーム|アナモフィック/.test(c)&&!/カメラ/.test(c))return 'LENSES';
+ if(/signature\s*(prime|zoom)|optimo|summilux|master\s*prime|ultra\s*prime|cooke\s*s[4578]|(?:\d+[-–]\d+|\d+)\s*mm.*(?:t\d|f\d|レンズ|lens)/.test(n))return 'LENSES';
+ if(/alexa\s*(35|mini|lf|classic|xt|sxt)|venice\s*2?|sony\s*fx[369]|red\s*(komodo|v-?raptor)|canon\s*eos\s*c\d|blackmagic\s*(ursa|pocket|pyxis)/.test(n)&&!/ケージ|cage|リグ|プレート|plate|専用|用ケース|バッテリ/.test(n))return 'CAMERA';
+ if(/^(?:デジタルカメラ|シネマカメラ|ビデオカメラ|フィルムカメラ|アクションカメラ|一眼レフ|ミラーレス|カメラ本体)$/.test(c)||/シネマカメラ|デジタルシネマカメラ/.test(c))return 'CAMERA';
+ return '未分類';
+}
+function mergeTransfer(rows,old){const previous=new Map((old||[]).map(x=>[x.key,x])),seen=new Map();return rows.filter(r=>str(r.name).trim()).map(r=>{const base=JSON.stringify([str(r.company),str(r.category),str(r.name),str(r.url)]),n=seen.get(base)||0;seen.set(base,n+1);const key=base+'#'+n,prior=previous.get(key);return {...r,key,group:prior?.manual&&ids.includes(prior.group)?prior.group:classify(r),manual:!!prior?.manual}})}
+function persist(){const data=JSON.parse(JSON.stringify(state));queue=queue.catch(()=>{}).then(()=>hooks.save(data)).catch(()=>{$('listWarning').textContent='リストの端末保存に失敗しました。'})}
+function section(id,items){const a=items.filter(r=>r.group===id);return '<section class="listSection'+(id==='未分類'?' listUnclassified':'')+'"><h3>'+labels[id]+'</h3>'+(a.length?a.map(r=>'<div class="listItem"><div class="listItemName"><b>'+esc(r.name)+'</b><span>× '+esc(r.qty||'—')+'</span></div><small>'+esc(r.company)+(r.days?' · '+esc(r.days)+'日':'')+'</small>'+(r.memo?'<small>'+esc(r.memo)+'</small>':'')+'<select aria-label="転記先" data-index="'+state.items.indexOf(r)+'">'+ids.map(x=>'<option value="'+esc(x)+'" '+(x===id?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select></div>').join(''):'<div class="listBlank">—</div>')+'</section>'}
+function render(){const companies=[...new Set(state.items.map(r=>str(r.company)).filter(Boolean))];if(!companies.includes(company))company='';$('listCompany').innerHTML='<option value="">全社</option>'+companies.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');$('listCompany').value=company;const items=state.items.filter(r=>!company||r.company===company);$('listGroups').innerHTML='<div class="listColumn">'+['CAMERA','LENSES','ACCESSORISE','FILTERS'].map(x=>section(x,items)).join('')+'</div><div class="listColumn">'+['MONITORS','BATTERY'].map(x=>section(x,items)).join('')+'</div>'+(items.some(x=>x.group==='未分類')?section('未分類',items):'');$('listState').textContent=state.transferredAt?items.length+'点 · 転記済':'未転記';const n=items.filter(x=>x.group==='未分類').length;$('listWarning').textContent=n?n+'点は未分類です。各機材の転記先を選択してください。':''}
+function show(next){view=!!next;hooks.closeSearch();if(view)hooks.endEditing();$('orderTab').setAttribute('aria-selected',String(!view));$('listTab').setAttribute('aria-selected',String(view));$('orderSearch').hidden=view;$('content').hidden=view;$('orderSummary').hidden=view;$('listContent').hidden=!view;$('menuToggle').hidden=view;if(view)render()}
+function transfer(){const rows=hooks.getRows();if(!rows.length){if(!state.items.length){show(true);$('listWarning').textContent='オーダーに機材を入力してから転記してください。'}else if(confirm('オーダーが空です。現在のリストも空にしますか？')){state.items=[];state.transferredAt=new Date().toISOString();persist();show(true)}return}state.items=mergeTransfer(rows,state.items);state.meta.project=hooks.getProject()||state.meta.project||'';state.transferredAt=new Date().toISOString();for(const input of $('listContent').querySelectorAll('[data-meta]'))input.value=state.meta[input.dataset.meta]||'';company='';persist();show(true)}
+function restore(v){if(v&&Array.isArray(v.items)){state={items:v.items.map(r=>({...r,group:ids.includes(r.group)?r.group:classify(r)})),meta:v.meta||{},transferredAt:v.transferredAt||''}}for(const input of $('listContent').querySelectorAll('[data-meta]'))input.value=state.meta[input.dataset.meta]||'';render()}
+function init(h){hooks=h;$('orderTab').onclick=()=>show(false);$('listTab').onclick=()=>show(true);$('transferList').onclick=transfer;$('listCompany').onchange=e=>{company=e.target.value;render()};$('listGroups').onchange=e=>{const i=Number(e.target.dataset.index);if(e.target.dataset.index==null||!state.items[i]||!ids.includes(e.target.value))return;state.items[i].group=e.target.value;state.items[i].manual=true;persist();render()};$('listContent').oninput=e=>{const k=e.target.dataset.meta;if(k){state.meta[k]=e.target.value;persist()}};render()}
+return {init,restore,active:()=>view,classify,mergeTransfer};
+})();
