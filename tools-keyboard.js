@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
 const selector='input:not([type]),input[type=text],input[type=search],input[type=tel],input[type=number],input[type=email],input[type=url],textarea';
-function eligible(t){return t instanceof HTMLElement&&t.matches(selector)&&!t.closest('.nf-dialog')&&!t.disabled}
+function eligible(t){return t instanceof HTMLElement&&t.matches(selector)&&!t.closest('.nf-dialog')&&!t.disabled&&!t.hasAttribute('data-invoice-fixed')}
 function prepare(t){if(!eligible(t))return false;if(t.dataset.toolsKeyboard!=='1'){t.dataset.toolsKeyboard='1';t.dataset.toolsInputMode=t.getAttribute('inputmode')||t.type||'text';t.dataset.noggyJapanese='1';t.dataset.noggyIdle='1';t.readOnly=true;t.inputMode='none';t.autocomplete='off'}return true}
 function scan(root){if(root.nodeType!==1&&root.nodeType!==9)return; if(root.nodeType===1)prepare(root);root.querySelectorAll?.(selector).forEach(prepare)}
 // iOS can otherwise create a page-wide text selection from a long press.
