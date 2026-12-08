@@ -14,11 +14,14 @@ const assistantCell=(r,w=182)=>({label:r.role,key:'',value:r.name,w,l:r.role==='
 const blank=w=>({label:'',key:'',value:'',w,l:0,fit:true});
 const ditHasTel=!!str(m.ditTel).trim();
 const camRow=[{label:'CAMERAMAN',key:'camera',w:364,l:126,fit:true},...(ditHasTel?[{label:'DIT',key:'dit',w:185,l:43,fit:true},{label:'TEL',key:'ditTel',w:179,l:34}]:[{label:'DIT',key:'dit',w:364,l:60,fit:true}])];
-const first=[{label:'1st',key:'ac',w:190,l:48,fit:true},{label:'TEL',key:'acTel',w:174,l:37}];
-for(const r of added.slice(0,2))first.push(assistantCell(r));
-if(added.length<2)first.push(blank(182*(2-added.length)));
+const first=[{label:'1st',key:'ac',w:added.length>2?150:190,l:added.length>2?37:48,fit:true},{label:'TEL',key:'acTel',w:added.length>2?150:174,l:34}];
+// Keep all crew in a single row whenever their names fit at the minimum readable size.
+let rest=added.slice();
+function crewCells(width){const entries=[];let used=0;font(ctx,9);while(rest.length){const r=rest[0],label=r.role==='見習い'?43:33,need=Math.max(label+22,Math.ceil(ctx.measureText(r.name).width)+label+10);if(entries.length&&used+need>width)break;const w=Math.min(width,need);entries.push({...assistantCell(r,w),l:label});used+=w;rest.shift();if(used>=width)break}
+if(!entries.length)return [blank(width)];let spare=width-used;for(let i=0;i<entries.length;i++){const extra=Math.floor(spare/(entries.length-i));entries[i].w+=extra;spare-=extra}return entries}
+first.push(...crewCells(TW-first.reduce((n,d)=>n+d.w,0)));
 const defs=[[{label:'使用日',key:'dates',w:432,l:100},{label:'撮影場所',key:'location',w:296,l:132}],camRow,first];
-for(let i=2;i<added.length;i+=4){const a=added.slice(i,i+4).map(r=>assistantCell(r));if(a.length<4)a.push(blank(182*(4-a.length)));defs.push(a)}
+while(rest.length)defs.push(crewCells(TW));
 const lines=defs.map(a=>a.map(d=>{font(ctx,size);const v=d.value??(d.key==='camera'||d.key==='dit'?honor(m[d.key],'氏'):m[d.key]);if(d.label==='TEL'){const f=phone(ctx,v,d.w-d.l-10,size);return {...d,lines:[f.text],fontSize:f.size}}let n=size;if(d.fit){while(n>9&&ctx.measureText(str(v)).width>d.w-d.l-10){n-=.5;font(ctx,n)}}return {...d,lines:wrap(ctx,v,d.w-d.l-10),fontSize:n}}));const heights=lines.map(a=>Math.max(23,Math.max(...a.map(d=>d.lines.length*(d.fontSize+3)))+7));font(ctx,size);const sender=wrap(ctx,'発注者：'+str(m.sender),TW-12);const y=49+checkH+HEAD+mainH+heights.reduce((a,b)=>a+b,0);return {topWidths,top,phoneTop,checks,checkH,mainH,lines,heights,sender,y,lh}}
 function lineData(ctx,rows,meta,company,size){const map=Object.fromEntries(groups.map(g=>[g,[]]));
 function style(v,defaultBold){const pts=Number(v?.size);return {size:[8,9,10,11,12,14,16].includes(pts)?pts*4/3:size,bold:typeof v?.bold==='boolean'?v.bold:defaultBold,color:/^#[0-9a-f]{6}$/i.test(str(v?.color))?v.color:'#111111'}}
