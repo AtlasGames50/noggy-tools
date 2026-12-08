@@ -1,8 +1,8 @@
 'use strict';
 /* Shared raster layout: 297 x 210 mm, 300 dpi; no external libraries or network. */
 const NoggyExport=(()=>{
-const W=1122,H=794,PW=3508,PH=2480,M=31,HEAD=95,TH=28,BOTTOM=743,LH=15;
-const widths=[36,90,123,240,48,48,75,235,165], labels=['No.','会社名','カテゴリー','機材名','日数','数量','単価（円）','URL','MEMO'];
+const W=1122,H=794,PW=3508,PH=2480,M=31,HEAD=95,TH=28,BOTTOM=743,ROWS_PER_PAGE=30,ROW_H=(BOTTOM-HEAD-TH)/ROWS_PER_PAGE;
+const widths=[28,72,120,280,34,34,74,253,165], labels=['No.','会社名','カテゴリー','機材名','日数','数量','単価（円）','URL','MEMO'];
 const family='-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans CJK JP", sans-serif';
 const byId=id=>document.getElementById(id), str=v=>String(v??'');
 let generation=0,urls=[];
@@ -12,19 +12,18 @@ function wrap(ctx,value,max){const out=[];for(const part of str(value).split(/\r
 function fit(ctx,value,max){let s=str(value);if(ctx.measureText(s).width<=max)return s;while(s&&ctx.measureText(s+'…').width>max)s=s.slice(0,-1);return s+'…'}
 function price(v){if(v==null||v==='')return '';if(typeof v==='number')return v.toLocaleString('ja-JP');return str(v)}
 function values(r,i){return [i+1,r.company,r.category,r.name,r.days,r.qty,price(r.price),r.url,r.memo]}
-function plan(ctx,rows){font(ctx,12);let pages=[[]],y=HEAD+TH;
- for(let i=0;i<rows.length;i++){const cells=values(rows[i],i).map((v,k)=>wrap(ctx,v,widths[k]-10)),n=Math.max(...cells.map(a=>a.length));let start=0;
- while(start<n){let capacity=Math.floor((BOTTOM-y-8)/LH);if(capacity<1){pages.push([]);y=HEAD+TH;continue}
- if(start===0&&n>capacity&&n<=Math.floor((BOTTOM-HEAD-TH-8)/LH)&&pages.at(-1).length){pages.push([]);y=HEAD+TH;continue}
- const take=Math.min(n-start,capacity),height=Math.max(24,take*LH+8);if(y+height>BOTTOM){pages.push([]);y=HEAD+TH;continue}
- pages.at(-1).push({index:i,y,height,cells:cells.map(a=>a.slice(start,start+take)),continuation:start>0});y+=height;start+=take;
- if(start<n){pages.push([]);y=HEAD+TH}
- }}
- return pages;
-}
+// Fixed A4 grid: one record occupies exactly one row, including long strings.
+const singleLine=v=>str(v).replace(/\r\n|\r|\n/g,' ').replace(/\t/g,' ');
+function cellFont(ctx,text,max,base=12,bold=false){font(ctx,base,bold);const measured=ctx.measureText(text).width;let n=measured>max?Math.max(.1,Math.floor(base*max/measured*100)/100):base;font(ctx,n,bold);while(n>.1&&ctx.measureText(text).width>max){n=Math.max(.1,Math.floor((n-.05)*100)/100);font(ctx,n,bold)}return n}
+function plan(ctx,rows){const pages=[[]];for(let i=0;i<rows.length;i++){if(i&&i%ROWS_PER_PAGE===0)pages.push([]);pages.at(-1).push({index:i,y:HEAD+TH+(i%ROWS_PER_PAGE)*ROW_H,height:ROW_H,cells:values(rows[i],i).map(singleLine)})}return pages}
 function draw(canvas,page,pageNo,pageCount,project,total,unknown,count,scale=1){canvas.width=Math.round(PW*scale);canvas.height=Math.round(PH*scale);const ctx=canvas.getContext('2d',{alpha:false});ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.textBaseline='top';ctx.fillStyle='#30483f';font(ctx,23,true);ctx.fillText('機材オーダーシート',M,23);font(ctx,13);ctx.fillText(fit(ctx,'案件名：'+(project||'—'),710),M,55);font(ctx,12);ctx.textAlign='right';ctx.fillText('登録 '+count+' 行　｜　'+pageNo+' / '+pageCount,W-M,31);ctx.fillText('合計（税抜・数値単価分） '+total,W-M,57);ctx.textAlign='left';
- ctx.fillStyle='#e4efe8';ctx.fillRect(M,HEAD,W-2*M,TH);let x=M;ctx.strokeStyle='#c5d5ca';ctx.lineWidth=.7;for(let k=0;k<widths.length;k++){font(ctx,12,true);ctx.fillStyle='#30483f';ctx.textAlign=k===widths.length-1?'center':'left';ctx.fillText(labels[k],k===widths.length-1?x+widths[k]/2:x+5,HEAD+8);ctx.textAlign='left';ctx.strokeRect(x,HEAD,widths[k],TH);x+=widths[k]}
- for(const row of page){x=M;ctx.fillStyle=row.index%2?'#f7faf8':'#fff';ctx.fillRect(M,row.y,W-2*M,row.height);for(let k=0;k<widths.length;k++){ctx.strokeStyle='#d7e2da';ctx.strokeRect(x,row.y,widths[k],row.height);font(ctx,12);ctx.fillStyle=k===7?'#406c63':'#30483f';const lines=row.cells[k];for(let l=0;l<lines.length;l++){ctx.save();ctx.beginPath();ctx.rect(x+2,row.y+1,widths[k]-4,row.height-2);ctx.clip();ctx.fillText(lines[l],x+5,row.y+5+l*LH);ctx.restore()}if(k===0&&row.continuation&&!lines.length){font(ctx,11);ctx.fillText('続',x+5,row.y+5)}x+=widths[k]}}
+ ctx.fillStyle='#e4efe8';ctx.fillRect(M,HEAD,W-2*M,TH);let x=M;ctx.strokeStyle='#c5d5ca';ctx.lineWidth=.7;ctx.textBaseline='middle';
+ for(let k=0;k<widths.length;k++){const w=widths[k];cellFont(ctx,labels[k],w-6,12,true);ctx.fillStyle='#30483f';ctx.textAlign='center';ctx.fillText(labels[k],x+w/2,HEAD+TH/2,w-6);ctx.strokeRect(x,HEAD,w,TH);x+=w}
+ for(const row of page){x=M;ctx.fillStyle=row.index%2?'#f7faf8':'#fff';ctx.fillRect(M,row.y,W-2*M,row.height);
+ for(let k=0;k<widths.length;k++){const w=widths[k],pad=4,max=w-pad*2,text=row.cells[k],center=[0,4,5].includes(k),right=k===6;
+ ctx.strokeStyle='#d7e2da';ctx.strokeRect(x,row.y,w,row.height);ctx.save();ctx.beginPath();ctx.rect(x+1,row.y+1,w-2,row.height-2);ctx.clip();
+ cellFont(ctx,text,max,12);ctx.fillStyle=k===7?'#406c63':'#30483f';ctx.textAlign=center?'center':right?'right':'left';ctx.fillText(text,center?x+w/2:right?x+w-pad:x+pad,row.y+row.height/2,max);ctx.restore();x+=w}}
+ ctx.textBaseline='top';ctx.textAlign='left';
  font(ctx,11);ctx.fillStyle='#64776c';ctx.fillText(fit(ctx,unknown||'※ 未入力の空行は出力していません。',W-2*M-110),M,760);ctx.textAlign='right';ctx.fillText('A4 横　'+pageNo+'/'+pageCount,W-M,760);ctx.textAlign='left';
 }
 function toBlob(canvas,type,quality){return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('画像の生成に失敗しました')),type,quality))}
