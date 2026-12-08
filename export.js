@@ -53,5 +53,11 @@ async function openList(kind,meta,rows,company){const base=listBase(meta),token=
  }catch(e){if(token===generation)byId('exportStatus').textContent='出力に失敗しました：'+e.message}finally{if(canvas){canvas.width=1;canvas.height=1}}}
 
 byId('closeExport').onclick=()=>byId('exportDialog').close();byId('exportDialog').addEventListener('close',()=>{generation++;clearFiles()});
-return {open,openList,plan,pdf,draw};
+
+async function openInvoice(kind,data){const base=(NoggyInvoice.numberOf(data)||'撮影日未入力')+'_請求書',token=++generation;clearFiles();const dialog=byId('exportDialog');byId('exportTitle').textContent=kind==='pdf'?'PDF保存 · A4縦':'画像保存 · A4縦';byId('exportStatus').textContent='帳票を作成中…';if(!dialog.open)dialog.showModal();let canvas;
+try{await document.fonts?.ready;canvas=document.createElement('canvas');const result=NoggyInvoice.plan(canvas.getContext('2d'),data),jpegs=[];for(let i=0;i<result.pages.length;i++){if(token!==generation)return;NoggyInvoice.draw(canvas,result,i,data);const blob=await toBlob(canvas,kind==='pdf'?'image/jpeg':'image/png',.95);if(token!==generation)return;if(kind==='pdf'){jpegs.push(new Uint8Array(await blob.arrayBuffer()));if(i===0){const u=URL.createObjectURL(blob);urls.push(u);const img=document.createElement('img');img.src=u;img.alt='請求書プレビュー';img.style.cssText='width:100%;height:auto;border:1px solid #dce7df';byId('exportFiles').append(img)}}else fileCard(blob,imageName(base,i,result.pages.length),true);await new Promise(r=>setTimeout(r,0))}
+if(token!==generation)return;if(kind==='pdf')fileCard(pdf(jpegs,true),base+'.pdf',false);finishExport(token,'A4縦向き（210 × 297 mm）・'+result.pages.length+'ページ。');
+}catch(e){if(token===generation)byId('exportStatus').textContent='出力に失敗しました：'+e.message}finally{if(canvas){canvas.width=1;canvas.height=1}}}
+
+return {open,openList,openInvoice,plan,pdf,draw};
 })();

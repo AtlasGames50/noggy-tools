@@ -1,0 +1,87 @@
+'use strict';
+window.NoggyInvoice=(()=>{
+const $=id=>document.getElementById(id), KEY='noggy-invoice-v1', PROFILE='noggy-invoice-profile-v1', HISTORY='noggy-invoice-history-v1';
+const fields=[['department','所属'],['name','氏名'],['zip','郵便番号'],['address','住所'],['tel','電話番号'],['mail','メールアドレス'],['registration','登録番号'],['bank','振込先']];
+const blankProfile={department:'撮影部',name:'',zip:'',address:'',tel:'',mail:'',registration:'',bank:''};
+const get=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))||f}catch{return f}};
+const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{if($('invStatus'))$('invStatus').textContent='端末への保存に失敗しました。空き容量を確認してください。';return false}};
+const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'});
+const profile=()=>({...blankProfile,...get(PROFILE,{})});
+const fresh=()=>({issue:today(),shoot:'',shootEnd:'',version:'1',company:'',contact:'',recipientZip:'',recipientAddress:'',project:'',projectNo:'',due:'',role:'1st',issuer:profile(),labor:[{unit:'',days:'1'}],equipment:[],expenses:[]});
+let d={...fresh(),...get(KEY,{})};d.issuer={...profile(),...d.issuer};
+for(const k of ['labor','equipment','expenses'])if(!Array.isArray(d[k]))d[k]=[];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=Number(String(v??'').normalize('NFKC').replace(/,/g,''));return Number.isFinite(n)&&n>=0?n:0};
+const yen=v=>'¥'+v.toLocaleString('ja-JP',{maximumFractionDigits:0});
+const numberOf=x=>x.shoot?x.shoot.replace(/-/g,'')+'V'+Math.max(1,Math.floor(num(x.version))):'';
+const date=v=>String(v||'').replace(/-/g,'/');
+function calculate(x){const labor=x.labor.filter(r=>String(r.unit??'').trim()!=='').map(r=>({...r,amount:Math.round(num(r.unit)*num(r.days))})),equipment=x.equipment.filter(r=>String(r.name??'').trim()||String(r.unit??'').trim()).map(r=>({...r,amount:Math.round(num(r.unit)*num(r.days))})),expenses=x.expenses.filter(r=>String(r.name??'').trim()||String(r.amount??'').trim()).map(r=>({...r,amount:Math.round(num(r.amount)),tax:r.tax==='8'?'8':'10'}));
+const l=labor.reduce((s,r)=>s+r.amount,0),e=equipment.reduce((s,r)=>s+r.amount,0),a=expenses.filter(r=>r.tax==='10').reduce((s,r)=>s+r.amount,0),b=expenses.filter(r=>r.tax==='8').reduce((s,r)=>s+r.amount,0),base=l+e,tax=Math.floor(base/10),expense=a+b,expenseTax=Math.floor(a/10)+Math.floor(b*8/100),rates=[...new Set(expenses.map(r=>r.tax))];
+return {labor,equipment,expenses,l,e,base,tax,expense,expenseTax,rates,total:base+tax+expense+expenseTax}}
+const taxLabel=c=>'立替金消費税'+(c.rates.length===1?'（'+c.rates[0]+'%）':'');
+const totalLabel=c=>c.expenses.length?'ご請求金額（税込・立替金含む）':'ご請求金額（税込）';
+function plan(ctx,x){const c=calculate(x),pages=[];let p,y;
+function newPage(first=false){p=[];pages.push(p);y=first?0:65;if(!first){t('請求書（続き）',26,30,13,true);t(numberOf(x),394,30,8,false,'right');line(26,48,394,48)}}
+function t(v,x,y,size=8,bold=false,align='left',max=0,color='#222'){p.push(['t',String(v??''),x,y,size,bold,align,max,color])}
+function line(x1,y1,x2,y2,color='#aaa',w=.5){p.push(['l',x1,y1,x2,y2,color,w])}
+function rect(x,y,w,h,color){p.push(['r',x,y,w,h,color])}
+function need(h){if(y+h>565){newPage();return true}return false}
+function fitText(v,x,y,w,size=8,bold=false,align='left'){t(v,x,y,size,bold,align,w)}
+newPage(true);
+t('請求書',210,32,20,true,'center');
+[['発行日',date(x.issue)],['請求番号',numberOf(x)],['登録番号',x.issuer.registration]].forEach((r,i)=>{t(r[0],265,51+i*12,7.5);fitText(r[1],315,51+i*12,79,7.5)});
+fitText(x.company,26,87,210,13,true);fitText(x.contact?x.contact+' 様':x.company?'御中':'',26,103,210,10);
+line(26,109,230,109,'#555',.7);
+t(x.recipientZip?'〒'+x.recipientZip:'',26,121,7.5);fitText(x.recipientAddress,26,133,207,7.5);
+const q=x.issuer;
+fitText(q.department,265,94,129,8);fitText(q.name,265,109,129,13,true);t(q.zip?'〒'+q.zip:'',265,122,7.5);fitText(q.address,265,134,129,7.5);fitText('℡：'+q.tel,265,146,129,7.5);fitText('Mail：'+q.mail,265,158,129,7.5);
+t('下記の通り、ご請求申し上げます。',26,158,8);
+rect(26,170,368,34,'#f0f1f2');t('ご請求金額',38,191,10,true);fitText(yen(c.total),350,192,220,23,true,'right');t('（税込）',384,191,8,false,'right');
+[['案件名',x.project],['案件番号',x.projectNo],['撮影日',date(x.shoot)+(x.shootEnd&&x.shootEnd!==x.shoot?' ～ '+date(x.shootEnd):'')]].forEach((r,i)=>{t(r[0],27,220+i*14,8,true);fitText(r[1],98,220+i*14,296,8);line(26,225+i*14,394,225+i*14)});
+y=263;
+function section(title,head,rows,sum,kind){if(!rows.length)return;
+function header(){if(kind==='labor')t('役職：撮影助手（'+x.role+'）',394,y+5,8,false,'right');else t(title,26,y+5,9,true);
+y+=11;rect(26,y,368,15,'#e3e5e7');head.forEach((r,i)=>t(r[0],r[1],y+10,7.8,true,r[2]));y+=15}
+need(48);header();for(const [i,r] of rows.entries()){if(need(i===rows.length-1?32:16))header();
+r.forEach((cell,j)=>{const h=head[j];fitText(cell,h[1],y+11,h[3],7.8,false,h[2])});line(26,y+16,394,y+16);y+=16}
+t('小計',311,y+11,7.8,false,'right');t(yen(sum),386,y+11,8,true,'right');y+=23}
+const common=[['内容',33,'left',205],['単価',252,'right',64],['日数',311,'right',48],['金額',386,'right',70]];
+const moneyRow=r=>[num(r.unit).toLocaleString('ja-JP'),String(r.days??''),r.amount.toLocaleString('ja-JP')];
+section('',common,c.labor.map(r=>['撮影助手費',...moneyRow(r)]),c.l,'labor');
+section('機材費',[['機材名',33,'left',205],...common.slice(1)],c.equipment.map(r=>[r.name,...moneyRow(r)]),c.e,'equipment');
+section('立替金明細',[['日付',33,'left',89],['内容',130,'left',184],['金額（税抜）',386,'right',74]],c.expenses.map(r=>[date(r.date),r.name+(c.rates.length===2&&r.tax==='8'?' ※':''),r.amount.toLocaleString('ja-JP')]),c.expense,'expenses');
+if(c.rates.length===2){need(12);t('※ 軽減税率対象',33,y-5,6.5)}
+const summary=[['合計',c.base],['消費税（10%）',c.tax]];if(c.expenses.length)summary.push(['立替金合計',c.expense],[taxLabel(c),c.expenseTax]);
+need(12*summary.length+72);line(26,y,394,y,'#444',.9);y+=12;
+summary.forEach(r=>{t(r[0],242,y,8);t(yen(r[1]),386,y,8,false,'right');y+=12});
+rect(26,y-3,368,23,'#353a40');t(totalLabel(c),36,y+12,8.7,true,'left',235,'#fff');t(yen(c.total),384,y+13,15,true,'right',120,'#fff');y+=33;
+t('支払期日',26,y,8,true);t(date(x.due),94,y,8);line(26,y+6,394,y+6);y+=17;t('振込先',26,y,8,true);fitText(q.bank,94,y,300,7.2);return {pages}}
+function draw(canvas,p,i,x,scale=1){canvas.width=Math.round(2480*scale);canvas.height=Math.round(3508*scale);const ctx=canvas.getContext('2d',{alpha:false});ctx.setTransform(canvas.width/420,0,0,canvas.height/594,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,420,594);ctx.textBaseline='alphabetic';
+for(const a of p.pages[i]){if(a[0]==='t'){const [,v,x,y,size,bold,align,max,color]=a;ctx.font=(bold?'600 ':'400 ')+size+'px -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans CJK JP", sans-serif';ctx.textAlign=align;ctx.fillStyle=color;if(max)ctx.fillText(v,x,y,max);else ctx.fillText(v,x,y)}else if(a[0]==='l'){ctx.strokeStyle=a[5];ctx.lineWidth=a[6];ctx.beginPath();ctx.moveTo(a[1],a[2]);ctx.lineTo(a[3],a[4]);ctx.stroke()}else{ctx.fillStyle=a[5];ctx.fillRect(a[1],a[2],a[3],a[4])}}
+if(p.pages.length>1){ctx.fillStyle='#555';ctx.font='7px sans-serif';ctx.textAlign='center';ctx.fillText((i+1)+' / '+p.pages.length,210,585)}}
+const field=(k,label,type='text',obj=d,prefix='')=>'<label><span>'+label+'</span><input type="'+type+'" data-field="'+prefix+k+'" value="'+esc(obj[k])+'"'+(type==='text'?' autocomplete="off"':'')+'></label>';
+const cell=(k,v,i,group,type='text',mode='')=>'<input aria-label="'+esc(k)+'" type="'+type+'" '+(mode?'inputmode="'+mode+'" ':'')+'data-group="'+group+'" data-i="'+i+'" data-k="'+k+'" value="'+esc(v)+'">';
+function renderRows(k){const box=$('inv-'+k),rows=d[k];box.innerHTML=rows.map((r,i)=>'<div class="invRow '+k+'">'+(k==='labor'?'<span>撮影助手費</span>':k==='equipment'?cell('name',r.name,i,k):cell('date',r.date,i,k,'date')+cell('name',r.name,i,k))+(k==='expenses'?cell('amount',r.amount,i,k,'text','decimal')+'<select aria-label="税率" data-group="'+k+'" data-i="'+i+'" data-k="tax"><option value="10" '+(r.tax==='10'?'selected':'')+'>10%</option><option value="8" '+(r.tax==='8'?'selected':'')+'>8%</option></select>':cell('unit',r.unit,i,k,'text','decimal')+cell('days',r.days,i,k,'text','decimal')+'<output data-amount="'+k+':'+i+'"></output>')+'<button type="button" class="quiet" data-remove="'+k+'" data-i="'+i+'" aria-label="削除">×</button></div>').join('')}
+function render(){const box=$('invoice');box.innerHTML='<div class="heading"><h1>請求書作成</h1><button class="quiet" id="invNew">新規</button><button class="quiet" id="invSave">保存</button></div><div class="content invContent" id="invoiceContent"><section class="invHero"><small>ご請求金額（税込）</small><strong id="invTotal"></strong><span id="invNumber"></span></section><section class="listPaper invCard"><h2>基本情報</h2><div class="invGrid">'+field('issue','発行日','date')+field('version','バージョン','text')+field('company','請求先会社名')+field('contact','担当者')+field('recipientZip','郵便番号')+field('recipientAddress','請求先住所')+field('project','案件名')+field('projectNo','案件番号')+field('shoot','撮影日（初日）','date')+field('shootEnd','撮影日（最終日・任意）','date')+field('due','支払期日','date')+'</div></section><section class="listPaper invCard"><h2>撮影助手費</h2><label class="invRole">役職 <select data-field="role">'+['1st','2nd','3rd','その他'].map(v=>'<option '+(d.role===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label><div class="invRow labor invHeads"><span>内容</span><span>単価</span><span>日数</span><span>金額</span><span></span></div><div id="inv-labor"></div><div class="invFoot"><button class="quiet" data-add="labor">＋ 明細追加</button><strong id="invLaborSum"></strong></div></section><section class="listPaper invCard"><h2>機材費</h2><div class="invRow equipment invHeads"><span>機材名</span><span>単価</span><span>日数</span><span>金額</span><span></span></div><div id="inv-equipment"></div><div class="invFoot"><button class="quiet" data-add="equipment">＋ 機材追加</button><strong id="invEquipSum"></strong></div></section><section class="listPaper invCard"><h2>立替金明細</h2><div class="invRow expenses invHeads"><span>日付</span><span>内容</span><span>税抜金額</span><span>税率</span><span></span></div><div id="inv-expenses"></div><div class="invFoot"><button class="quiet" data-add="expenses">＋ 立替金追加</button><strong id="invExpenseSum"></strong></div></section><section class="listPaper invCard"><h2>集計</h2><div id="invSummary"></div></section><details class="listPaper invCard" id="invProfile"><summary>請求元・振込先設定</summary><div class="invGrid">'+fields.map(([k,label])=>field(k,label,'text',d.issuer,'issuer.')).join('')+'</div><div class="invFoot"><button class="quiet" id="invImport">初期設定を読込</button><button class="primary" id="invDefault">デフォルト保存</button><input id="invFile" type="file" accept=".json,application/json" hidden></div></details><details class="listPaper invCard"><summary>保存済み請求書</summary><div id="invHistory"></div></details><div id="invStatus" role="status"></div></div><div class="invActions"><button class="quiet" id="invImage">画像保存</button><button class="primary" id="invPDF">PDF保存</button></div>';
+for(const k of ['labor','equipment','expenses'])renderRows(k);history();update(false)}
+function history(){const a=get(HISTORY,[]);$('invHistory').innerHTML=a.length?a.map((r,i)=>'<div class="invFoot"><button class="quiet" data-history="'+i+'">'+esc(numberOf(r)||'日付未設定')+'　'+esc(r.project||'案件名未入力')+'</button><button class="quiet" data-delhistory="'+i+'">削除</button></div>').join(''):'<p>保存済みの請求書はありません。</p>'}
+function update(save=true){const c=calculate(d);$('invTotal').textContent=yen(c.total);$('invNumber').textContent=numberOf(d)||'撮影日を入力してください';$('invLaborSum').textContent='小計 '+yen(c.l);$('invEquipSum').textContent='小計 '+yen(c.e);$('invExpenseSum').textContent='小計 '+yen(c.expense);
+for(const k of ['labor','equipment'])d[k].forEach((r,i)=>{const o=$('invoice').querySelector('[data-amount="'+k+':'+i+'"]');if(o)o.textContent=yen(Math.round(num(r.unit)*num(r.days)))});
+const sums=[['合計',c.base],['消費税（10%）',c.tax]];if(c.expenses.length)sums.push(['立替金合計',c.expense],[taxLabel(c),c.expenseTax]);sums.push([totalLabel(c),c.total]);$('invSummary').innerHTML=sums.map(([k,v],i)=>'<div class="invFoot '+(i===sums.length-1?'invGrand':'')+'"><span>'+k+'</span><strong>'+yen(v)+'</strong></div>').join('');if(save)put(KEY,d);window.NoggyPreview?.refresh('invoice')}
+function init(){render();const box=$('invoice');function input(e){const t=e.target,k=t.dataset.field;if(k){if(k.startsWith('issuer.'))d.issuer[k.slice(7)]=t.value;else d[k]=t.value;update()}else if(t.dataset.group){d[t.dataset.group][Number(t.dataset.i)][t.dataset.k]=t.value;update()}}
+box.addEventListener('input',input);box.addEventListener('change',input);
+box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset;if(a.add){const k=a.add;d[k].push(k==='labor'?{unit:'',days:'1'}:k==='equipment'?{name:'',unit:'',days:'1'}:{date:d.shoot||today(),name:'',amount:'',tax:'10'});renderRows(k);update();return}
+if(a.remove){d[a.remove].splice(+a.i,1);renderRows(a.remove);update();return}
+if(a.history!==undefined){if(confirm('保存済みの請求書を開きますか？')){d=get(HISTORY,[])[+a.history];render();update()}return}
+if(a.delhistory!==undefined){if(confirm('保存済みの請求書を削除しますか？')){const h=get(HISTORY,[]);h.splice(+a.delhistory,1);put(HISTORY,h);history()}return}
+switch(b.id){case 'invNew':if(confirm('新しい請求書を作成しますか？現在の内容は保存ボタンで履歴に残せます。')){d=fresh();render();update()}break;
+case 'invSave':{if(!d.shoot){$('invStatus').textContent='撮影日を入力してください。';break}const h=get(HISTORY,[]);const i=h.findIndex(r=>numberOf(r)===numberOf(d)&&r.projectNo===d.projectNo&&r.company===d.company);if(i>=0)h[i]=d;else h.unshift(d);if(put(HISTORY,h)){history();$('invStatus').textContent='請求書を保存しました。'}break}
+case 'invDefault':if(put(PROFILE,d.issuer))$('invStatus').textContent='請求元・振込先の既定値を端末に保存しました。';break;
+case 'invImport':$('invFile').click();break;
+case 'invPDF':case 'invImage':if(!d.shoot){$('invStatus').textContent='撮影日を入力してください。';break}NoggyExport.openInvoice(b.id==='invPDF'?'pdf':'png',JSON.parse(JSON.stringify(d)));break;
+}});
+box.addEventListener('change',async e=>{if(e.target.id!=='invFile')return;try{const f=e.target.files[0];if(!f)return;const v=JSON.parse(await f.text());const p={...blankProfile};for(const [k] of fields){if(typeof v[k]!=='string')throw Error('設定項目が不足しています');p[k]=v[k]}d.issuer=p;if(put(PROFILE,p)){render();update();$('invProfile').open=true;$('invStatus').textContent='初期設定を読み込み、端末に保存しました。'}}catch(err){$('invStatus').textContent='初期設定を読み込めません：'+err.message}});
+}
+return {init,calculate,plan,draw,numberOf,previewData:()=>JSON.parse(JSON.stringify(d))};
+})();
+NoggyInvoice.init();

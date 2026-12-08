@@ -78,3 +78,33 @@ header .reloadApp{width:36px;height:36px;flex:0 0 36px;border:1px solid #c5d9d0;
 .crewDropBefore::before,.crewDropAfter::after{left:0;right:0;width:auto;height:3px;bottom:auto;top:-4px}.crewDropAfter::after{top:auto;bottom:-4px}.crewAddRow{align-self:flex-end;min-height:30px}
 @media(max-width:360px){.listCrew{padding:7px}.crewRow{padding:6px}.crewRowCards .crewLine{grid-template-columns:23px minmax(65px,29%) minmax(0,1fr) 40px;gap:4px}.crewRowCards .crewGrip,.crewRowCards .crewRemove{width:23px}.crewRowCards .crewTelToggle{width:40px;font-size:8px}.crewRowCards .crewRoleText,.crewRowCards .mainCrew #mainCameraLabel{font-size:10px}}
 @media(min-width:700px){.crewRowCards .crewLine{grid-template-columns:30px minmax(100px,25%) minmax(0,1fr) 52px;gap:8px}.crewRowCards .crewLine select{font-size:14px}.crewRowCards .crewTelToggle{width:52px;font-size:10px}.crewRowCards .crewRoleText,.crewRowCards .mainCrew #mainCameraLabel{font-size:12px}}
+
+#invoice{min-height:0;overflow:hidden}
+#invoice .heading{display:flex;align-items:center;gap:8px;padding:8px 12px}
+#invoice .heading h1{flex:1}
+#invoice .invContent{padding:8px 10px 24px;display:flex;flex-direction:column;gap:10px}
+#invoice .invCard{padding:12px;flex:none;min-width:0}
+#invoice .invCard h2{font-size:15px;margin:0 0 10px}
+#invoice .invCard summary{font-weight:600;cursor:pointer;margin-bottom:8px}
+#invoice .invHero{display:flex;flex-direction:column;gap:3px;padding:14px;border-radius:12px;background:#e3eee6;color:#30483f}
+#invoice .invHero strong{font-size:27px;font-variant-numeric:tabular-nums}
+#invoice .invHero span{font-size:12px;color:#53675b}
+#invoice .invGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#invoice label{min-width:0;font-size:12px;color:#53675b}
+#invoice label span{display:block;margin-bottom:3px}
+#invoice input:not([type=file]),#invoice select{box-sizing:border-box;width:100%;min-width:0;min-height:36px;padding:5px 6px;border:1px solid #cedbd2;border-radius:7px;background:#fff;color:#20342a;font-size:14px}
+#invoice .invGrid label:has([data-field="issuer.bank"]),#invoice .invGrid label:has([data-field="issuer.address"]){grid-column:1/-1}
+#invoice .invRow{display:grid;grid-template-columns:minmax(68px,1.5fr) minmax(47px,1fr) minmax(36px,.6fr) minmax(45px,.8fr) 28px;gap:4px;align-items:center;margin:4px 0;font-size:12px}
+#invoice .invRow.expenses{grid-template-columns:minmax(90px,1.2fr) minmax(52px,1.3fr) minmax(48px,.8fr) minmax(44px,.6fr) 28px}
+#invoice .invRow input{font-size:12px;padding:4px}
+#invoice .invRow output{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#invoice .invRow button{padding:4px;min-width:0}
+#invoice .invHeads{font-size:11px;color:#53675b;font-weight:600}
+#invoice .invRole{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+#invoice .invRole select{max-width:110px}
+#invoice .invFoot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;font-size:13px}
+#invoice .invGrand{border-top:1px solid #bdcec2;margin-top:4px;font-weight:700}
+#invoice .invGrand strong{font-size:18px}
+#invoice .invActions{display:flex;gap:8px;padding:8px 12px;border-top:1px solid #d9e4db;background:#f5f8f6}
+#invoice .invActions button{flex:1}
+#invStatus{font-size:12px;color:#30483f;padding:5px}
