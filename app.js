@@ -15,7 +15,7 @@ function openDB(){return dbPromise||(dbPromise=new Promise((resolve,reject)=>{co
 async function get(key){const db=await openDB();return new Promise((res,rej)=>{const req=db.transaction(STORE).objectStore(STORE).get(key);req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error)})}
 async function put(key,value){const db=await openDB();return new Promise((res,rej)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put(value,key);tx.oncomplete=()=>res();tx.onerror=tx.onabort=()=>rej(tx.error||Error('保存失敗'))})}
 function message(s,error=false){const el=$('status');el.hidden=!s;el.textContent=s;el.classList.toggle('error',error)}
-function net(){$('network').textContent=(navigator.onLine?'オンライン':'オフライン')+(snapshot?' · 端末DB利用中':'');$('update').disabled=updating||!navigator.onLine||reloading;$('reloadApp').disabled=!startupDone||updating||reloading}
+function net(){$('update').disabled=updating||!navigator.onLine||reloading;$('reloadApp').disabled=!startupDone||updating||reloading}
 function draftSnapshot(){return {entries:rows.flatMap((r,i)=>used(r)?[{i,row:{...r}}]:[]),project}}
 function save(){window.NoggyPreview?.refresh('order');const draft=draftSnapshot();saveQueue=saveQueue.catch(()=>{}).then(()=>put('draft',draft)).catch(e=>message('オーダーの保存に失敗しました。再度保存してください。',true))}
 
