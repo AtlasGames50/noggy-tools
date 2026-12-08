@@ -74,7 +74,7 @@ window.addEventListener('blur',()=>finishDrag(false));
 function setEditing(next){editing=!!next;$('orderTable').classList.toggle('viewMode',!editing);$('orderTable').classList.toggle('editMode',editing);const table=$('orderTable'),cg=table.querySelector('colgroup'),head=table.tHead.rows[0];cg.querySelector('.del')?.remove();head.querySelector('.deleteCell')?.remove();if(editing){const col=document.createElement('col');col.className='del';cg.prepend(col);const th=document.createElement('th');th.className='deleteCell';th.setAttribute('aria-label','削除');head.prepend(th)}$('finishEdit').hidden=!editing;$('rowModeLabel').textContent=editing?'編集中':'空行自動追加';$('editRows').querySelector('span').textContent=editing?'編集を終了':'編集';renderRows()}
 // Independent persistent action order for each page. Long-press to reorder without triggering an action.
 const menuOrderKey='noggy-tools-action-order-v1';
-const menuDefaults={order:['editRows','transferList','print','saveImage','resetOrder'],list:['listImage','listPdf','resetList']};
+const menuDefaults={order:['editRows','transferList','print','saveImage','resetOrder'],list:['listImage','listPdf','listSaveProfile','resetList']};
 function normalizeMenuOrder(saved,defaults){const known=new Set(defaults),out=[];for(const id of Array.isArray(saved)?saved:[])if(known.has(id)&&!out.includes(id))out.push(id);for(const id of defaults)if(!out.includes(id))out.push(id);return out}
 let storedMenuOrder={};try{storedMenuOrder=JSON.parse(localStorage.getItem(menuOrderKey)||'{}')||{}}catch{}
 const menuOrder={order:normalizeMenuOrder(storedMenuOrder.order,menuDefaults.order),list:normalizeMenuOrder(storedMenuOrder.list,menuDefaults.list)};
