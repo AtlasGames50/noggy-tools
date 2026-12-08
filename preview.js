@@ -2,7 +2,7 @@
 window.NoggyPreview=(()=>{
 const $=id=>document.getElementById(id),states={order:{index:0,dirty:true,timer:null},list:{index:0,dirty:true,timer:null}};
 const clamp=(v,min,max)=>Math.max(min,Math.min(Math.max(min,max),v)),ratioFor=k=>k==='order'?1122/794:794/1122;
-const MARGIN=6,CHROME=64,FOLD_W=132,FOLD_H=36,MIN_W=124,key='noggy-tools-floating-preview-v1';
+const MARGIN=6,CHROME=64,FOLD_W=76,FOLD_H=36,MIN_W=124,key='noggy-tools-floating-preview-v1';
 let providers,ready=false,collapsed=false,drag=null,resizing=null,widths={},position={x:1,y:1},resizeObserver;
 function loadPrefs(){try{const v=JSON.parse(localStorage.getItem(key)||'null');if(!v)return;collapsed=!!v.collapsed;
 const pos=Number.isFinite(v.position?.x)?v.position:v.position?.[v.expanded?'large':'small'];if(pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.y))position={x:clamp(pos.x,0,1),y:clamp(pos.y,0,1)};
@@ -26,7 +26,7 @@ const l=Math.max(r.left,vv?.offsetLeft||0),t=Math.max(r.top,vv?.offsetTop||0),ri
 function geometry(){const kind=current();return calcLayout(bounds(),kind,position,widths[kind],collapsed)}
 function anchor(g,left,top){if(g.maxX)position.x=clamp((left-g.originX)/g.maxX,0,1);else position.x=0;if(g.maxY)position.y=clamp((top-g.originY)/g.maxY,0,1);else position.y=0}
 function layout(){if(!enabled())return null;const box=$('floatingPreview'),g=geometry();box.style.width=g.width+'px';box.style.height=g.height+'px';box.style.left=g.left+'px';box.style.top=g.top+'px';box.classList.toggle('collapsed',collapsed);return g}
-function sync(){const k=current(),box=$('floatingPreview'),open=visible(k);box.hidden=!open;const fold=$('previewCollapse');fold.setAttribute('aria-expanded',String(!collapsed));fold.setAttribute('aria-label',collapsed?'プレビューを展開':'プレビューを折りたたむ');fold.title=collapsed?'展開':'折りたたむ';fold.textContent=collapsed?'+':'−';$('floatingPreviewTitle').textContent=k==='order'?'PDF・横':'PDF・縦';if(open)layout()}
+function sync(){const k=current(),box=$('floatingPreview'),open=visible(k);box.hidden=!open;const fold=$('previewCollapse');fold.setAttribute('aria-expanded',String(!collapsed));fold.setAttribute('aria-label',collapsed?'プレビューを展開':'プレビューを折りたたむ');fold.title=collapsed?'展開':'折りたたむ';fold.textContent=collapsed?'+':'−';if(open)layout()}
 function render(k){const s=states[k],canvas=$('floatingPreviewCanvas'),status=$('floatingPreviewStatus'),prev=$('floatingPreviewPrev'),next=$('floatingPreviewNext');if(!ready||!providers||!visible(k)||collapsed)return;const g=layout();try{
 if(s.dirty||!s.plan){const d=providers[k](),ctx=document.createElement('canvas').getContext('2d');s.data=d;s.plan=k==='order'?NoggyExport.plan(ctx,d.rows):NoggyListPrint.plan(ctx,d.meta,d.rows,d.company);s.dirty=false}
 const pages=k==='order'?s.plan:s.plan.pages,count=pages.length;s.index=clamp(s.index,0,count-1);const d=s.data,scale=(g?.width||0)>260?.65:.36;
