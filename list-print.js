@@ -18,7 +18,11 @@ const defs=[[{label:'使用日',key:'dates',w:432,l:100},{label:'撮影場所',k
 // Explicit crew rows: keep row assignments and compact each logical row independently.
 const explicit=crew.some(r=>Number.isInteger(r.row)&&r.row>0);
 let row=m.crewContinuation?[]:[main],used=m.crewContinuation?0:main.w,logical=m.crewContinuation?(crew[0]?.row||1):1;
-function finishRow(force=false){if(!row.length&&!force)return;if(used<TW)row.push(blank(TW-used));defs.push(row);row=[];used=0}
+function finishRow(force=false){if(!row.length&&!force)return;
+// No trailing empty cell: distribute the spare width among the existing value fields.
+// For a sparse row, keep the text itself inside a compact region rather than centering it far away.
+if(!row.length){row.push(blank(TW))}else if(used<TW){let spare=TW-used,weight=row.reduce((n,d)=>n+Math.max(1,d.w-d.l),0);row=row.map((d,i)=>{const valueW=Math.max(1,d.w-d.l),extra=i===row.length-1?spare:Math.floor(spare*valueW/weight);spare-=extra;weight-=valueW;return {...d,w:d.w+extra,...(extra>70?{contentW:valueW+Math.min(extra,32)}:{})}})}
+defs.push(row);row=[];used=0}
 function appendCells(cells){const w=cells.reduce((n,d)=>n+d.w,0);if(!explicit&&used+w>TW)finishRow();row.push(...cells);used+=w}
 function finishLogical(force=false){if(!row.length&&!force)return;if(used>TW){const factor=TW/used;const minWidth=d=>d.label==='TEL'?80:d.key==='camera'?98:65;
 if(row.reduce((n,d)=>n+minWidth(d),0)<=TW){let remaining=TW,remainingWeight=used;row=row.map((d,i)=>{const minRest=row.slice(i+1).reduce((n,x)=>n+minWidth(x),0),w=i===row.length-1?remaining:Math.max(minWidth(d),Math.min(remaining-minRest,Math.floor(d.w/remainingWeight*remaining)));remaining-=w;remainingWeight-=d.w;return {...d,w,l:Math.min(d.l,Math.floor(w*.58),w-22)}});used=TW}
@@ -29,7 +33,7 @@ if(!str(r.role).trim())continue;if(r.role==='DIT'&&!str(r.name).trim()&&!str(r.t
 font(ctx,10,true);const label=Math.min(100,Math.max(33,Math.ceil(ctx.measureText(r.role).width)+12));const name=isCameraRole(r.role)||r.role==='DIT'?honor(r.name,'氏'):str(r.name);font(ctx,11);const w=Math.min(182,Math.max(116,label+Math.ceil(ctx.measureText(name).width)+14));
 const cells=[{label:r.role,value:name,w,l:Math.min(label,w-32),fit:true}];if(str(r.tel).trim())cells.push({label:'TEL',value:r.tel,w:164,l:34,fit:true});appendCells(cells)}
 if(explicit)finishLogical();else finishRow();
-const lines=defs.map(a=>a.map(d=>{font(ctx,size);const v=d.value??(d.key==='camera'||d.key==='dit'?honor(m[d.key],'氏'):m[d.key]);if(d.label==='TEL'){const f=phone(ctx,v,d.w-d.l-10,size);return {...d,lines:[f.text],fontSize:f.size}}let n=size;if(d.fit){while(n>9&&ctx.measureText(str(v)).width>d.w-d.l-10){n-=.5;font(ctx,n)}}return {...d,lines:wrap(ctx,v,d.w-d.l-10),fontSize:n}}));const heights=lines.map(a=>Math.max(23,Math.max(...a.map(d=>d.lines.length*(d.fontSize+3)))+7));font(ctx,size);const sender=wrap(ctx,'発注者：'+str(m.sender),TW-12);const y=49+checkH+HEAD+mainH+heights.reduce((a,b)=>a+b,0);return {topWidths,top,phoneTop,checks,checkH,mainH,lines,heights,sender,y,lh}}
+const lines=defs.map(a=>a.map(d=>{font(ctx,size);const v=d.value??(d.key==='camera'||d.key==='dit'?honor(m[d.key],'氏'):m[d.key]);const valueMax=Math.min(d.w-d.l,d.contentW??(d.w-d.l))-10;if(d.label==='TEL'){const f=phone(ctx,v,valueMax,size);return {...d,lines:[f.text],fontSize:f.size}}let n=size;if(d.fit){while(n>9&&ctx.measureText(str(v)).width>valueMax){n-=.5;font(ctx,n)}}return {...d,lines:wrap(ctx,v,valueMax),fontSize:n}}));const heights=lines.map(a=>Math.max(23,Math.max(...a.map(d=>d.lines.length*(d.fontSize+3)))+7));font(ctx,size);const sender=wrap(ctx,'発注者：'+str(m.sender),TW-12);const y=49+checkH+HEAD+mainH+heights.reduce((a,b)=>a+b,0);return {topWidths,top,phoneTop,checks,checkH,mainH,lines,heights,sender,y,lh}}
 function lineData(ctx,rows,meta,company,size){const map=Object.fromEntries(groups.map(g=>[g,[]]));
 function style(v,defaultBold){const pts=Number(v?.size);return {size:[8,9,10,11,12,14,16].includes(pts)?pts*4/3:size,bold:typeof v?.bold==='boolean'?v.bold:defaultBold,color:/^#[0-9a-f]{6}$/i.test(str(v?.color))?v.color:'#111111'}}
 function add(g,parts,id,max=HALF-14){let runs=[],width=0,maxSize=0;function flush(){if(!runs.length)return;map[g].push({runs,text:runs.map(r=>r.text).join(''),size:maxSize,h:maxSize+3,id});runs=[];width=0;maxSize=0}
@@ -58,7 +62,7 @@ function draw(canvas,result,i,meta,scale=1){canvas.width=Math.round(2480*scale);
  txt('撮影機材オーダー表',X,16,TW,31,21,true);
  let y=49;txt(hd.checks[0],X,y,456,hd.checkH,size,false,'left');txt(hd.checks[1],X+456,y,272,hd.checkH,size,false,'right');y+=hd.checkH;
  let xx=X;['会社名','担当者','連絡先','作品名'].forEach((label,k)=>{const w=hd.topWidths[k];heading(label,xx,y,w);box(xx,y+HEAD,w,hd.mainH);txt(hd.top[k],xx,y+HEAD,w,hd.mainH,k===2?hd.phoneTop.size:size);xx+=w});y+=HEAD+hd.mainH;
- hd.lines.forEach((a,k)=>{const h=hd.heights[k];let x=X;for(const d of a){if(d.l){box(x,y,d.l,h,true);txt(d.label,x,y,d.l,h,10,true)}box(x+d.l,y,d.w-d.l,h);txt(d.lines,x+d.l,y,d.w-d.l,h,d.fontSize);x+=d.w}y+=h});
+ hd.lines.forEach((a,k)=>{const h=hd.heights[k];let x=X;for(const d of a){if(d.l){box(x,y,d.l,h,true);txt(d.label,x,y,d.l,h,10,true)}box(x+d.l,y,d.w-d.l,h);txt(d.lines,x+d.l,y,Math.min(d.w-d.l,d.contentW??(d.w-d.l)),h,d.fontSize);x+=d.w}y+=h});
  if(page.crewContinuation){txt('撮影部（続き）',X,y+8,TW,24,12,true,'left');txt(hd.sender,X,y+38,TW,hd.sender.length*lh+8,size,true);txt((i+1)+' / '+result.pages.length,X,H-35,TW,20,10,false,'right');return}
  const extra=Math.max(0,g.available-g.total),top=g.top+Math.floor(extra*.15),le=g.le+Math.floor(extra*.12),ac=g.ac+Math.floor(extra*.48),fb=g.fb+Math.floor(extra*.08),ot=g.ot+Math.floor(extra*.12),re=g.re+extra-Math.floor(extra*.15)-Math.floor(extra*.12)-Math.floor(extra*.48)-Math.floor(extra*.08)-Math.floor(extra*.12);
  const cameraH=g.ca+HEAD;block('CAMERA',X,y,HALF,cameraH);block('MEDIA/READER',X,y+cameraH,HALF,top-cameraH);block('MONITOR',X+HALF,y,HALF,top);y+=top;block('LENSES',X,y,TW,le,true);y+=le;block('ACCESSORISE',X,y,TW,ac,true);y+=ac;block('FILTERS',X,y,HALF,fb);block('BATTERY',X+HALF,y,HALF,fb);y+=fb;block('OTHERS',X,y,TW,ot,true);y+=ot;block('備考',X,y,TW,re);y+=re;
