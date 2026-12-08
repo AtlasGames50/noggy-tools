@@ -13,26 +13,35 @@ function orderedCrew(m){if(Array.isArray(m.crew))return m.crew.filter(r=>r&&type
 function header(ctx,m,size){font(ctx,size);const topWidths=[234,156,132,206],topValues=[m.production,honor(m.contact,'様'),m.phone,m.project],top=topValues.map((v,i)=>i===2?[str(v).replace(/\s+/g,'')]:wrap(ctx,v,topWidths[i]-12)),lh=size+3;const phoneTop=phone(ctx,m.phone,topWidths[2]-12,size);font(ctx,size);const ver=str(m.version).trim().replace(/^ver\.?\s*/i,'');const checks=[wrap(ctx,m.checkShop,440),wrap(ctx,ver?'Ver.'+ver:'',250)];const checkH=Math.max(22,Math.max(...checks.map(x=>x.length))*lh+7);const mainH=Math.max(39,Math.max(...top.map(x=>x.length))*lh+10);
 const crew=orderedCrew(m),blank=w=>({label:'',value:'',w,l:0,fit:true});
 const mainLabel=(m.hasAdditionalCamera??crew.some(r=>!r.first&&isCameraRole(r.role)))?'MainCam':'CAMERAMAN';
-const main={label:mainLabel,key:'camera',w:mainLabel==='MainCam'?190:244,l:mainLabel==='MainCam'?70:116,fit:true};
+// Give every name field in the same printed row the same width, regardless of role.
+function roleWidth(label){font(ctx,10,true);return Math.min(116,Math.max(33,Math.ceil(ctx.measureText(label).width)+12))}
+function crewCell(label,value,key=''){return {label,value,key,l:roleWidth(label),fit:true}}
+const main=crewCell(mainLabel,undefined,'camera');
 const defs=[[{label:'使用日',key:'dates',w:432,l:100},{label:'撮影場所',key:'location',w:296,l:132}]];
-// Explicit crew rows: keep row assignments and compact each logical row independently.
 const explicit=crew.some(r=>Number.isInteger(r.row)&&r.row>0);
-let row=m.crewContinuation?[]:[main],used=m.crewContinuation?0:main.w,logical=m.crewContinuation?(crew[0]?.row||1):1;
-function finishRow(force=false){if(!row.length&&!force)return;
-// No trailing empty cell: distribute the spare width among the existing value fields.
-// For a sparse row, keep the text itself inside a compact region rather than centering it far away.
-if(!row.length){row.push(blank(TW))}else if(used<TW){let spare=TW-used,weight=row.reduce((n,d)=>n+Math.max(1,d.w-d.l),0);row=row.map((d,i)=>{const valueW=Math.max(1,d.w-d.l),extra=i===row.length-1?spare:Math.floor(spare*valueW/weight);spare-=extra;weight-=valueW;return {...d,w:d.w+extra,...(extra>70?{contentW:valueW+Math.min(extra,32)}:{})}})}
-defs.push(row);row=[];used=0}
-function appendCells(cells){const w=cells.reduce((n,d)=>n+d.w,0);if(!explicit&&used+w>TW)finishRow();row.push(...cells);used+=w}
-function finishLogical(force=false){if(!row.length&&!force)return;if(used>TW){const factor=TW/used;const minWidth=d=>d.label==='TEL'?80:d.key==='camera'?98:65;
-if(row.reduce((n,d)=>n+minWidth(d),0)<=TW){let remaining=TW,remainingWeight=used;row=row.map((d,i)=>{const minRest=row.slice(i+1).reduce((n,x)=>n+minWidth(x),0),w=i===row.length-1?remaining:Math.max(minWidth(d),Math.min(remaining-minRest,Math.floor(d.w/remainingWeight*remaining)));remaining-=w;remainingWeight-=d.w;return {...d,w,l:Math.min(d.l,Math.floor(w*.58),w-22)}});used=TW}
-else{const original=row;row=[];used=0;for(let i=0;i<original.length;i++){const d=original[i],pair=original[i+1]?.label==='TEL'&&d.label!=='TEL'?[d,original[++i]]:[d],w=pair.reduce((n,x)=>n+x.w,0);if(used+w>TW)finishRow();row.push(...pair);used+=w}}}finishRow(force)}
-for(const r of crew){if(explicit){const next=Number(r.row)||logical;while(logical<next){finishLogical(true);logical++}}
-if(r.first){const cells=[{label:'1st',key:'ac',w:150,l:40,fit:true}];if(m.acTelVisible!==false)cells.push({label:'TEL',key:'acTel',w:144,l:34,fit:true});appendCells(cells);continue}
-if(!str(r.role).trim())continue;/* An explicitly added DIT must print even if the name and optional phone are blank. */
-font(ctx,10,true);const label=Math.min(100,Math.max(33,Math.ceil(ctx.measureText(r.role).width)+12));const name=isCameraRole(r.role)||r.role==='DIT'?honor(r.name,'氏'):str(r.name);font(ctx,11);const w=Math.min(182,Math.max(116,label+Math.ceil(ctx.measureText(name).width)+14));
-const cells=[{label:r.role,value:name,w,l:Math.min(label,w-32),fit:true}];if(str(r.tel).trim())cells.push({label:'TEL',value:r.tel,w:164,l:34,fit:true});appendCells(cells)}
-if(explicit)finishLogical();else finishRow();
+let row=m.crewContinuation?[]:[main],logical=m.crewContinuation?(crew[0]?.row||1):1;
+function telMin(d){font(ctx,9);return Math.max(70,Math.min(130,Math.ceil(ctx.measureText(str(d.value??m[d.key]).replace(/\s+/g,'')).width)+12))}
+function minimumWidth(cells){return cells.reduce((n,d)=>n+d.l+(d.label==='TEL'?telMin(d):45),0)}
+function balanced(cells){
+ const labelTotal=cells.reduce((n,d)=>n+d.l,0),available=TW-labelTotal;
+ // Equal value widths by default. Reserve only the extra width needed for a legible telephone number.
+ const minimums=cells.map(d=>d.label==='TEL'?telMin(d):45),values=Array(cells.length).fill(0);
+ let free=cells.map((_,i)=>i),remaining=available;
+ while(free.length){const share=remaining/free.length,large=free.filter(i=>minimums[i]>share);
+ if(!large.length){const base=Math.floor(share),extra=remaining-base*free.length;free.forEach((i,j)=>values[i]=base+(j<extra?1:0));break}
+ for(const i of large){values[i]=minimums[i];remaining-=values[i]}free=free.filter(i=>!large.includes(i))}
+ return cells.map((d,i)=>({...d,w:d.l+values[i]}))
+}
+function finishRow(force=false){if(!row.length&&!force)return;if(row.length)defs.push(balanced(row));else defs.push([blank(TW)]);row=[]}
+function appendCells(cells){if(row.length&&minimumWidth([...row,...cells])>TW)finishRow();row.push(...cells)}
+for(const r of crew){
+ if(explicit){const next=Number(r.row)||logical;while(logical<next){finishRow(true);logical++}}
+ if(r.first){const cells=[crewCell('1st',undefined,'ac')];if(m.acTelVisible!==false)cells.push(crewCell('TEL',undefined,'acTel'));appendCells(cells);continue}
+ if(!str(r.role).trim())continue;
+ const name=isCameraRole(r.role)||r.role==='DIT'?honor(r.name,'氏'):str(r.name);
+ const cells=[crewCell(r.role,name)];if(str(r.tel).trim())cells.push(crewCell('TEL',r.tel));appendCells(cells)
+}
+finishRow();
 const lines=defs.map(a=>a.map(d=>{font(ctx,size);const v=d.value??(d.key==='camera'||d.key==='dit'?honor(m[d.key],'氏'):m[d.key]);const valueMax=Math.min(d.w-d.l,d.contentW??(d.w-d.l))-10;if(d.label==='TEL'){const f=phone(ctx,v,valueMax,size);return {...d,lines:[f.text],fontSize:f.size}}let n=size;if(d.fit){while(n>9&&ctx.measureText(str(v)).width>valueMax){n-=.5;font(ctx,n)}}return {...d,lines:wrap(ctx,v,valueMax),fontSize:n}}));const heights=lines.map(a=>Math.max(23,Math.max(...a.map(d=>d.lines.length*(d.fontSize+3)))+7));font(ctx,size);const sender=wrap(ctx,'発注者：'+str(m.sender),TW-12);const y=49+checkH+HEAD+mainH+heights.reduce((a,b)=>a+b,0);return {topWidths,top,phoneTop,checks,checkH,mainH,lines,heights,sender,y,lh}}
 function lineData(ctx,rows,meta,company,size){const map=Object.fromEntries(groups.map(g=>[g,[]]));
 function style(v,defaultBold){const pts=Number(v?.size);return {size:[8,9,10,11,12,14,16].includes(pts)?pts*4/3:size,bold:typeof v?.bold==='boolean'?v.bold:defaultBold,color:/^#[0-9a-f]{6}$/i.test(str(v?.color))?v.color:'#111111'}}
