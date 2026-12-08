@@ -12,13 +12,13 @@ function isCameraRole(role){return /cam$/i.test(str(role).trim())||/カメ(?:ラ
 function orderedCrew(m){if(Array.isArray(m.crew))return m.crew.filter(r=>r&&typeof r==='object');return [{first:true,role:'1st'},...crewEntries(m.cameras,['Bcam','Ccam','Bカメ','Cカメ']).map(r=>({...r,role:({'Bカメ':'Bcam','Cカメ':'Ccam'})[r.role]||r.role})),...(str(m.dit).trim()||str(m.ditTel).trim()?[{role:'DIT',name:m.dit,tel:m.ditTel}]:[]),...crewEntries(m.assistants)]}
 function header(ctx,m,size){font(ctx,size);const topWidths=[234,156,132,206],topValues=[m.production,honor(m.contact,'様'),m.phone,m.project],top=topValues.map((v,i)=>i===2?[str(v).replace(/\s+/g,'')]:wrap(ctx,v,topWidths[i]-12)),lh=size+3;const phoneTop=phone(ctx,m.phone,topWidths[2]-12,size);font(ctx,size);const ver=str(m.version).trim().replace(/^ver\.?\s*/i,'');const checks=[wrap(ctx,m.checkShop,440),wrap(ctx,ver?'Ver.'+ver:'',250)];const checkH=Math.max(22,Math.max(...checks.map(x=>x.length))*lh+7);const mainH=Math.max(39,Math.max(...top.map(x=>x.length))*lh+10);
 const crew=orderedCrew(m),blank=w=>({label:'',value:'',w,l:0,fit:true});
-const mainLabel=crew.some(r=>!r.first&&isCameraRole(r.role))?'MainCam':'CAMERAMAN';
-const main={label:mainLabel,key:'camera',w:244,l:mainLabel==='MainCam'?82:116,fit:true};
+const mainLabel=(m.hasAdditionalCamera??crew.some(r=>!r.first&&isCameraRole(r.role)))?'MainCam':'CAMERAMAN';
+const main={label:mainLabel,key:'camera',w:mainLabel==='MainCam'?190:244,l:mainLabel==='MainCam'?70:116,fit:true};
 const defs=[[{label:'使用日',key:'dates',w:432,l:100},{label:'撮影場所',key:'location',w:296,l:132}]];
 let row=m.crewContinuation?[]:[main],used=m.crewContinuation?0:main.w;
 function finishRow(){if(!row.length)return;if(used<TW)row.push(blank(TW-used));defs.push(row);row=[];used=0}
 function appendCells(cells){const w=cells.reduce((n,d)=>n+d.w,0);if(used+w>TW)finishRow();row.push(...cells);used+=w}
-for(const r of crew){if(r.first){appendCells([{label:'1st',key:'ac',w:172,l:40,fit:true},{label:'TEL',key:'acTel',w:164,l:34,fit:true}]);continue}
+for(const r of crew){if(r.first){appendCells([{label:'1st',key:'ac',w:150,l:40,fit:true},{label:'TEL',key:'acTel',w:144,l:34,fit:true}]);continue}
 if(!str(r.role).trim())continue;if(r.role==='DIT'&&!str(r.name).trim()&&!str(r.tel).trim())continue;
 font(ctx,10,true);const label=Math.min(100,Math.max(33,Math.ceil(ctx.measureText(r.role).width)+12));const name=isCameraRole(r.role)||r.role==='DIT'?honor(r.name,'氏'):str(r.name);font(ctx,11);const w=Math.min(182,Math.max(116,label+Math.ceil(ctx.measureText(name).width)+14));
 const cells=[{label:r.role,value:name,w,l:Math.min(label,w-32),fit:true}];if(str(r.tel).trim())cells.push({label:'TEL',value:r.tel,w:164,l:34,fit:true});appendCells(cells)}
@@ -35,7 +35,7 @@ function geometry(data,lh,available,compact=false){const need=(g,min,split=false
 function planBase(ctx,meta,rows,company='',compact=false){for(const size of [13,12,11,10]){const hd=header(ctx,meta,size),lh=size+3,avail=BOTTOM-hd.y-hd.sender.length*lh-16;if(avail<(compact?160:400))continue;const data=lineData(ctx,rows,meta,company,size),g=geometry(data,lh,avail,compact);if(g.total<=avail)return {size,header:hd,pages:[{data,g}],company}}
 const size=11,hd=header(ctx,meta,size),lh=size+3,avail=BOTTOM-hd.y-hd.sender.length*lh-16,data=lineData(ctx,rows,meta,company,size);const empty=()=>Object.fromEntries(groups.map(g=>[g,[]]));if(geometry(empty(),lh,avail,compact).total>avail)throw Error('案件情報が長すぎてA4に収まりません。入力内容を短くしてください。');const cursor=Object.fromEntries(groups.map(g=>[g,0])),pages=[];while(groups.some(g=>cursor[g]<data[g].length)){const page=empty();let progress=true,added=0;while(progress){progress=false;for(const g of groups){if(cursor[g]>=data[g].length)continue;page[g].push(data[g][cursor[g]]);if(geometry(page,lh,avail,compact).total<=avail){cursor[g]++;progress=true;added++}else page[g].pop()}}if(!added)throw Error('帳票を分割できません');pages.push({data:page,g:geometry(page,lh,avail,compact)})}if(!pages.length){const page=empty();pages.push({data:page,g:geometry(page,lh,avail,compact)})}return {size,header:hd,pages,company}}
 
-function plan(ctx,meta,rows,company=''){const all=orderedCrew(meta),full={...meta,crew:all};
+function plan(ctx,meta,rows,company=''){const all=orderedCrew(meta),full={...meta,crew:all,hasAdditionalCamera:all.some(r=>!r.first&&isCameraRole(r.role))};
 try{const normal=planBase(ctx,full,rows,company,false);if(normal.pages.length===1||all.length<=2)return normal;try{const compact=planBase(ctx,full,rows,company,true);if(compact.pages.length<normal.pages.length)return compact}catch{}return normal}catch(err){if(!all.length)throw err}
 try{return planBase(ctx,full,rows,company,true)}catch{}
 const batches=[];let batch=[];
