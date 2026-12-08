@@ -121,3 +121,62 @@ header .reloadApp{width:36px;height:36px;flex:0 0 36px;border:1px solid #c5d9d0;
 #invoice .invSaveNotice{flex:none;padding:8px 12px;margin:0 10px 4px;border:1px solid #b8d5c3;border-radius:9px;background:#e3eee6;color:#30483f;font-size:13px;line-height:1.4;font-weight:600}#invoice .invSaveNotice[hidden]{display:none}#invoice .invSaveNotice.invSaveError{background:#fff1ee;color:#8f342b;border-color:#e5bcb4}
 
 .equipmentHistoryActions{display:flex;gap:7px;padding:0 10px 7px;justify-content:flex-end}.equipmentHistoryActions button{font-size:12px;padding:6px 12px;white-space:nowrap}#equipHistoryNotice{margin:0 10px 6px;padding:7px 10px;border-radius:8px;background:#e3eee6;color:#30483f;font-size:12px;font-weight:600}#equipHistoryNotice.error{background:#fff1ee;color:#8f342b}#equipHistoryNotice[hidden]{display:none}#equipHistoryDialog{width:min(92vw,520px);max-height:80dvh;box-sizing:border-box;padding:14px;border:1px solid var(--line);border-radius:16px;background:#f5f8f6;color:#30483f;overflow:auto}#equipHistoryDialog::backdrop{background:#20342a66}#equipHistoryDialog .pickerhead{position:sticky;top:-14px;background:#f5f8f6;z-index:1;padding:8px 0}.equipHistoryHelp{font-size:12px;color:#53675b;margin:4px 0 12px}#equipHistoryRows{display:flex;flex-direction:column;gap:8px}.equipHistoryRow{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #d9e4db;border-radius:10px;padding:8px}.equipHistoryOpen{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:4px;background:transparent;border:0;padding:4px;color:inherit;white-space:normal;overflow-wrap:anywhere}.equipHistoryOpen strong{font-size:15px}.equipHistoryOpen span{font-size:12px;color:#53675b}.equipHistoryDelete{flex:none;font-size:12px}.equipHistoryEmpty{text-align:center;padding:24px 8px;color:#53675b;font-size:14px}
+
+/* Invoice form: aligned, responsive cards independent of document layout. */
+#invoice .invHeading{padding:10px 12px;margin:0;flex:none;gap:8px;min-width:0}
+#invoice .invHeading h1{font-size:clamp(17px,4.6vw,20px);min-width:0;white-space:nowrap}
+#invoice .invHeadingActions{display:flex;flex:none;gap:6px}
+#invoice .invHeadingActions button{min-height:36px;padding:8px 11px}
+#invoice .invContent{padding:8px 10px 22px;gap:12px;overflow-x:hidden;min-width:0}
+#invoice .invHero{flex:none;padding:15px 16px;border:1px solid #d1e3d8;gap:4px;border-radius:14px}
+#invoice .invHero small{font-size:12px;font-weight:600;color:#53675b}
+#invoice .invHero strong{font-size:30px;line-height:1.25}
+#invoice .invHero span{font-size:12px}
+#invoice .invFormCards{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;flex:none;min-width:0;align-items:start}
+#invoice .invCard{margin:0;padding:14px;border-radius:13px;min-width:0;max-width:100%;overflow:hidden}
+#invoice .invCardHead{display:flex;align-items:center;gap:8px;margin-bottom:13px}
+#invoice .invCardHead h2{font-size:15px;font-weight:700;line-height:1.35;margin:0}
+#invoice .invSectionIcon{display:grid;place-items:center;width:27px;height:27px;flex:none;background:#eaf3ed;color:var(--accent);border-radius:7px}
+#invoice .invSectionIcon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#invoice .invGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 10px;min-width:0;align-items:end}
+#invoice .invWide{grid-column:1/-1}
+#invoice .invField{display:flex;flex-direction:column;gap:5px;min-width:0;max-width:100%;margin:0;color:#53675b;font-size:12px;font-weight:600}
+#invoice .invField>span{display:block;margin:0;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+#invoice input:not([type=file]),#invoice select{display:block;width:100%;min-width:0;max-width:100%;height:42px;min-height:42px;padding:8px 10px;border:1px solid #cddbd2;border-radius:8px;background:#fff;color:#263e34;font-size:16px;font-weight:400;line-height:normal;margin:0;box-sizing:border-box}
+#invoice input[type=date]{appearance:none;-webkit-appearance:none;display:block;width:100%;min-width:0!important;max-width:100%;padding:7px 5px;text-align:left;text-align-last:left;overflow:hidden;font-size:16px}
+#invoice input[type=date]::-webkit-date-and-time-value{min-width:0;text-align:left;margin:0}
+#invoice input[type=date]::-webkit-datetime-edit{padding:0;min-width:0}
+#invoice input[type=date]::-webkit-calendar-picker-indicator{margin:0;padding:0}
+#invoice input:focus-visible,#invoice select:focus-visible{outline:2px solid #8ab2a3;outline-offset:1px}
+#invoice .invZipBlock{min-width:0}
+#invoice .invZipLine{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;min-width:0}
+#invoice .invZipSearch{height:42px;padding:8px 12px;min-width:0;white-space:nowrap}
+#invoice .invZipPanel:empty{display:none}
+#invoice .invZipPanel:not(:empty){margin-top:7px;padding:8px;border-radius:8px;background:#f1f6f2;overflow-wrap:anywhere}
+#invoice .invZipPanel small{line-height:1.5}
+#invoice .invZipChoice{margin:4px 0 0;font-size:12px;padding:9px}
+#invoice .invRoleBlock{margin-bottom:12px}
+#invoice #invCustomRole{margin:10px 0 0}
+#invoice .invItems{display:flex;flex-direction:column;gap:8px;min-width:0}
+#invoice .invItem{border:1px solid #dce7df;background:#f8faf9;border-radius:10px;padding:10px;min-width:0}
+#invoice .invItemHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+#invoice .invItemHead strong{font-size:12px;color:#53675b}
+#invoice .invRemove{display:grid;place-items:center;flex:none;width:28px;height:28px;min-width:28px;font-size:20px;line-height:1;color:#8c655b;background:#f2eae6;border-radius:7px;padding:0}
+#invoice .invItemAmount{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #dce7df;padding-top:9px;font-size:12px;color:#53675b}
+#invoice .invItemAmount output{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+#invoice .invEmpty{padding:10px 6px;background:#f7faf8;border:1px dashed #dce7df;border-radius:8px;color:#72857a;font-size:12px;text-align:center}
+#invoice .invFoot{gap:8px;min-width:0}
+#invoice .invDetailFoot{padding:12px 0 0}
+#invoice .invDetailFoot strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}
+#invoice .invProfile summary{margin:0;font-size:14px;line-height:1.4}
+#invoice .invProfile[open] summary{margin-bottom:13px}
+#invoice .invEffectiveMail{display:flex;flex-direction:column;gap:4px;padding:9px;background:#f1f6f2;border-radius:8px;font-size:12px;overflow-wrap:anywhere}
+#invoice .invEffectiveMail output{font-weight:600;color:var(--ink)}
+#invoice .invProfileFoot{padding:12px 0 0;flex-wrap:wrap}
+#invoice .invProfileFoot button{flex:1;white-space:normal}
+#invoice #invStatus:empty{display:none}
+#invoice #invStatus{font-size:12px;color:#53675b;line-height:1.5}
+#invoice .invActions{flex:none;gap:8px;padding:8px 12px}
+#invoice .invActions button{min-height:42px;font-size:14px}
+@media(min-width:740px){#invoice .invContent{padding:12px 18px 24px}#invoice .invFormCards{grid-template-columns:repeat(2,minmax(0,1fr))}#invoice .invProfile{grid-column:1/-1}#invoice .invProfile .invGrid{grid-template-columns:repeat(2,minmax(0,1fr))}#invoice .invHero{max-width:none}}
+@media(max-width:360px){#invoice .invCard{padding:11px}#invoice .invGrid{gap:9px 8px}#invoice input[type=date]{font-size:14px;padding:6px 3px}#invoice .invHeadingActions button{padding:7px 8px}#invoice .invZipSearch{padding:8px 9px}}
