@@ -483,6 +483,7 @@ function cleanSettings(v={}){if(!v||typeof v!=='object')v={};const hex=(s,d)=>ty
 let keyboardSettings=cleanSettings(readLocal(settingsKey,defaults));
 const latinCaseKey='noggy.flick.latinCase.v1';
 let lastLatinUpper=readLocal(latinCaseKey,false)===true;
+function latinCaseAction(caps,shift,last){if(caps)return {caps:false,shift:false,replacement:null};if(last&&/^[a-zA-Z]$/.test(last))return {caps:false,shift:false,replacement:last===last.toLowerCase()?last.toUpperCase():last.toLowerCase()};return {caps:false,shift:!shift,replacement:null}}
 function readingKey(s){return hira(String(s).normalize('NFKC')).trim()}
 function userWords(){const rows=readLocal(userDictKey,[]);return Array.isArray(rows)?rows.filter(x=>Array.isArray(x)&&x.length===2&&typeof x[0]==='string'&&typeof x[1]==='string'&&x[0]&&x[1]).slice(0,1000):[]}
 function recentRows(){const rows=readLocal(learnKey,[]);return Array.isArray(rows)?rows.filter(x=>Array.isArray(x)&&x.length===2&&typeof x[0]==='string'&&Array.isArray(x[1])).slice(0,1000):[]}
@@ -561,7 +562,7 @@ function open(target){
   if(!target?.isConnected||target.disabled||target.dataset.noggyJapanese!=='1')return false;
   if(session?.target===target&&session.dialog.open)return true;
   if(session)session.finish('cancel');
-  css();const original=String(target.value??''),max=target.maxLength>=0?target.maxLength:Infinity,multiline=target.tagName==='TEXTAREA';let value=original,pos=value.length,mode=/^(?:numeric|decimal|tel|number)$/.test(target.dataset.toolsInputMode||'')?'number':'kana',upper=lastLatinUpper,readingStart=pos,readingEnd=pos,selection=null,press=null,done=false,candidateIndex=-1,expanded=false,variantKey=null,spaceKey=null,returnKey=null;const history=[];
+  css();const original=String(target.value??''),max=target.maxLength>=0?target.maxLength:Infinity,multiline=target.tagName==='TEXTAREA';let value=original,pos=value.length,mode=/^(?:numeric|decimal|tel|number)$/.test(target.dataset.toolsInputMode||'')?'number':'kana',capsLocked=lastLatinUpper,oneShotUpper=false,lastLatinInsertion=null,readingStart=pos,readingEnd=pos,selection=null,press=null,done=false,candidateIndex=-1,expanded=false,variantKey=null,spaceKey=null,returnKey=null;const history=[];
   const dialog=el('dialog','nf-dialog');dialog.dataset.noggyFlick='1';applyKeyboardTheme(dialog);dialog.setAttribute('aria-label','日本語フリックキーボード');
   const head=el('div','nf-head'),title=el('strong','',target.getAttribute('aria-label')||target.closest('label')?.textContent.trim().slice(0,45)||target.placeholder||'日本語入力');
   const btn=(txt,fn,cls='')=>{const b=el('button',cls,txt);b.type='button';b.onclick=fn;return b};
@@ -609,7 +610,7 @@ function open(target){
   }
   function previewPosition(x,y){try{let node,offset;const hit=document.caretRangeFromPoint?.(x,y);if(hit){node=hit.startContainer;offset=hit.startOffset}else{const p=document.caretPositionFromPoint?.(x,y);node=p?.offsetNode;offset=p?.offset}if(node&&preview.contains(node)){const range=document.createRange();range.selectNodeContents(preview);range.setEnd(node,offset);return snap(range.toString().length)}}catch{}
     let best=Infinity,answer=pos,base=0;for(const part of preview.children){const node=part.firstChild;if(!node||node.nodeType!==3)continue;const str=node.textContent,bs=boundaries(str);for(let i=1;i<bs.length;i++){const range=document.createRange();range.setStart(node,bs[i-1]);range.setEnd(node,bs[i]);for(const rect of range.getClientRects()){const dy=Math.max(rect.top-y,0,y-rect.bottom);for(const [xx,p] of [[rect.left,base+bs[i-1]],[rect.right,base+bs[i]]]){const score=dy*dy*9+(x-xx)*(x-xx);if(score<best){best=score;answer=p}}}}base+=str.length}return snap(answer)}
-  function cursorTo(p){p=snap(p);hideEditMenu();if(!selection&&p===pos)return;clipboardEpoch++;selection=null;if(p<readingStart||p>readingEnd)readingStart=readingEnd=p;pos=p;candidateIndex=-1;refresh()}
+  function cursorTo(p){p=snap(p);hideEditMenu();if(!selection&&p===pos)return;lastLatinInsertion=null;clipboardEpoch++;selection=null;if(p<readingStart||p>readingEnd)readingStart=readingEnd=p;pos=p;candidateIndex=-1;refresh()}
   function wordAt(p){if(!value)return null;p=snap(p);const idx=p===value.length?neighbor(p,-1):p;if(wordSegmenter){const item=Array.from(wordSegmenter.segment(value)).find(x=>idx>=x.index&&idx<x.index+x.segment.length);if(item)return {start:item.index,end:item.index+item.segment.length}}
     const groups=/[\p{Script=Han}]+|[\p{Script=Hiragana}ー]+|[\p{Script=Katakana}ー]+|[A-Za-z0-9_]+|\s+|./gu;for(const m of value.matchAll(groups))if(idx>=m.index&&idx<m.index+m[0].length)return {start:m.index,end:m.index+m[0].length};return {start:idx,end:neighbor(idx,1)}}
   // The blank-space menu selects the word nearest the current caret;
@@ -644,9 +645,9 @@ function open(target){
   const modeButtons=[];
   function refresh(){paintPreview();if(menuVisible)placeEditMenu();modeButtons.forEach(b=>{b.classList.toggle('nf-active',b.dataset.mode===mode);b.setAttribute('aria-pressed',String(b.dataset.mode===mode))});renderCandidates();syncKeys()}
   function remember(){history.push({value,pos,readingStart,readingEnd,selection:selection?{...selection}:null});if(history.length>100)history.shift()}
-  function undo(){const previous=history.pop();if(!previous)return;clipboardEpoch++;hideEditMenu();({value,pos,readingStart,readingEnd,selection}=previous);candidateIndex=-1;lastTap=null;refresh()}
-  function replace(a,b,str,nextReadingStart=readingStart,nextReadingEnd=readingEnd+str.length-(b-a),nextPos=a+str.length){const next=value.slice(0,a)+str+value.slice(b);if(next.length>max)return false;clipboardEpoch++;hideEditMenu();if(next!==value||selection||readingStart!==nextReadingStart||readingEnd!==nextReadingEnd)remember();value=next;selection=null;pos=Math.max(0,Math.min(next.length,nextPos));readingStart=Math.max(0,Math.min(pos,nextReadingStart));readingEnd=Math.max(pos,Math.min(next.length,nextReadingEnd));lastTap=null;refresh();return true}
-  function insert(c){if(!c)return;candidateIndex=-1;const a=selection?.start??pos,b=selection?.end??pos;const composing=mode==='kana'||mode==='kata'?/^[ぁ-ゖァ-ヶー]+$/.test(c):!/\s/.test(c);const p=a+c.length;replace(a,b,c,composing?(selection?a:readingStart):p,composing?(selection?p:readingEnd+c.length):p)}
+  function undo(){lastLatinInsertion=null;const previous=history.pop();if(!previous)return;clipboardEpoch++;hideEditMenu();({value,pos,readingStart,readingEnd,selection}=previous);candidateIndex=-1;lastTap=null;refresh()}
+  function replace(a,b,str,nextReadingStart=readingStart,nextReadingEnd=readingEnd+str.length-(b-a),nextPos=a+str.length){const next=value.slice(0,a)+str+value.slice(b);if(next.length>max)return false;lastLatinInsertion=null;clipboardEpoch++;hideEditMenu();if(next!==value||selection||readingStart!==nextReadingStart||readingEnd!==nextReadingEnd)remember();value=next;selection=null;pos=Math.max(0,Math.min(next.length,nextPos));readingStart=Math.max(0,Math.min(pos,nextReadingStart));readingEnd=Math.max(pos,Math.min(next.length,nextReadingEnd));lastTap=null;refresh();return true}
+  function insert(c){if(!c)return;candidateIndex=-1;const a=selection?.start??pos,b=selection?.end??pos;const composing=mode==='kana'||mode==='kata'?/^[ぁ-ゖァ-ヶー]+$/.test(c):!/\s/.test(c);const p=a+c.length;const ok=replace(a,b,c,composing?(selection?a:readingStart):p,composing?(selection?p:readingEnd+c.length):p);if(ok&&mode==='latin'){if(/^[a-zA-Z]$/.test(c)){lastLatinInsertion={start:a,end:p,char:c};if(oneShotUpper){oneShotUpper=false;renderKeys();refresh()}}else lastLatinInsertion=null}}
   function remove(){candidateIndex=-1;if(selection){const {start,end}=selection;replace(start,end,'',start,start);return}if(pos===0)return;const a=neighbor(pos,-1),n=pos-a;replace(a,pos,'',Math.min(readingStart,a),readingEnd-n)}
   function move(dir){lastTap=null;if(selection){cursorTo(dir<0?selection.start:selection.end);return}cursorTo(neighbor(pos,dir))}
   function alter(){const ch=Array.from(value.slice(0,pos)).at(-1);if(!selection&&pos>readingStart&&ch&&variant(ch)!==ch){candidateIndex=-1;replace(pos-ch.length,pos,variant(ch))}else showSymbols('saved')}
@@ -660,7 +661,7 @@ function open(target){
   function commitCandidate(c,learn=true){const raw=segment(),start=readingStart,end=pos,nextStart=start+c.length,nextEnd=readingEnd+c.length-(end-start);candidateIndex=-1;expanded=false;if(replace(start,end,c,nextStart,nextEnd,nextEnd)&&learn){learnCandidate(mode,raw,c);renderCandidates()}}
   function convertOrSpace(){const list=options();if(list.length){candidateIndex=candidateIndex<0?(list[0]===segment()&&list.length>1?1:0):(candidateIndex+1)%list.length;renderCandidates();revealCandidate(candidates,candidates.children[candidateIndex])}else insert(' ')}
   function confirmOrReturn(){if(!selection&&pos===readingStart&&readingEnd>pos){cursorTo(readingEnd);return}const raw=segment();if(raw){const list=options();commitCandidate(list[candidateIndex]??raw,candidateIndex>=0);return}if(multiline)insert('\n');else finish('commit')}
-  function changeMode(id){if(segment())commitCandidate(options()[candidateIndex]??segment(),candidateIndex>=0);mode=id;readingStart=readingEnd=pos;candidateIndex=-1;lastTap=null;expanded=false;symbolPanel.hidden=true;renderKeys();refresh()}
+  function changeMode(id){if(segment())commitCandidate(options()[candidateIndex]??segment(),candidateIndex>=0);mode=id;lastLatinInsertion=null;readingStart=readingEnd=pos;candidateIndex=-1;lastTap=null;expanded=false;symbolPanel.hidden=true;renderKeys();refresh()}
   const symbolPanel=el('div','nf-symbol-panel');symbolPanel.hidden=true;
 
   function saved(){try{const x=JSON.parse(localStorage.getItem(savedKey)||'[]');return Array.isArray(x)?x.filter(v=>typeof v==='string'):[]}catch{return []}}
@@ -686,7 +687,7 @@ function open(target){
     for(const type of ['pointerup','pointercancel','pointerleave','lostpointercapture'])b.addEventListener(type,end);
     b.addEventListener('blur',clear);return b
   }
-  let stopDeleteHold=()=>{};
+  let stopDeleteHold=()=>{},stopCaseHold=()=>{};
   function backspaceKey(){
     const b=btn('',()=>{},'nf-key nf-tool nf-side nf-backspace');
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 32 24');svg.setAttribute('aria-hidden','true');
@@ -703,7 +704,21 @@ function open(target){
     b.onclick=e=>{if(e.detail===0&&!e.pointerType&&performance.now()-lastPointer>800&&!done)remove()};
     stopDeleteHold=stop;return toolFeedback(b);
   }
-  function renderKeys(){stopDeleteHold();grid.replaceChildren();variantKey=null;const data=mode==='kana'?kana:mode==='kata'?kana.map(row=>row.map(kata)):mode==='latin'?(upper?latin:latin.map(row=>row.map(c=>c.toLowerCase()))):numbers;
+  function caseKey(){
+ const b=btn('a/A',()=>{},'nf-key nf-tool nf-side nf-case'+(capsLocked?' nf-caps-lock':oneShotUpper?' nf-mode-current':''));
+ b.setAttribute('aria-label',capsLocked?'Caps Lock オン、タップで解除':'大文字小文字切替、長押しでCaps Lock');b.setAttribute('aria-pressed',String(capsLocked||oneShotUpper));b.title=capsLocked?'Caps Lock オン':'タップで大文字小文字変換・長押しでCaps Lock';
+ let pointer=null,timer=null,held=false,lastPointer=-Infinity;
+ function redraw(){renderKeys();refresh()}
+ function tap(){const old=lastLatinInsertion,valid=!selection&&old&&old.end===pos&&value.slice(old.start,old.end)===old.char;const a=latinCaseAction(capsLocked,oneShotUpper,valid?old.char:null);capsLocked=a.caps;oneShotUpper=a.shift;lastLatinUpper=capsLocked;writeLocal(latinCaseKey,capsLocked);
+ if(a.replacement!==null&&valid){candidateIndex=-1;if(replace(old.start,old.end,a.replacement))lastLatinInsertion={...old,char:a.replacement}}redraw()}
+ function stop(){if(timer!==null)clearTimeout(timer);timer=null;const id=pointer?.id;pointer=null;held=false;b.classList.remove('nf-pressed');b.classList.toggle('nf-caps-lock',capsLocked);if(id!==undefined)try{if(b.hasPointerCapture(id))b.releasePointerCapture(id)}catch{}}
+ b.onpointerdown=e=>{if(e.button!==0||pointer||press||done)return;e.preventDefault();lastPointer=performance.now();pointer={id:e.pointerId,x:e.clientX,y:e.clientY};held=false;b.classList.add('nf-pressed');try{b.setPointerCapture(e.pointerId)}catch{}timer=setTimeout(()=>{if(!pointer||done||!b.isConnected)return;held=true;b.classList.add('nf-caps-lock');b.setAttribute('aria-pressed','true')},450)};
+ b.onpointermove=e=>{if(pointer?.id===e.pointerId&&Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y)>18)stop()};
+ b.onpointerup=e=>{if(pointer?.id!==e.pointerId)return;e.preventDefault();const lock=held;stop();if(lock){capsLocked=true;oneShotUpper=false;lastLatinUpper=true;writeLocal(latinCaseKey,true);lastLatinInsertion=null;redraw()}else tap()};
+ b.onpointercancel=b.onlostpointercapture=e=>{if(pointer?.id===e.pointerId)stop()};
+ b.oncontextmenu=e=>e.preventDefault();b.onclick=e=>{if(e.detail===0&&!e.pointerType&&performance.now()-lastPointer>800&&!done)tap()};stopCaseHold=stop;return b
+ }
+ function renderKeys(){stopDeleteHold();stopCaseHold();grid.replaceChildren();variantKey=null;const data=mode==='kana'?kana:mode==='kata'?kana.map(row=>row.map(kata)):mode==='latin'?((capsLocked||oneShotUpper)?latin:latin.map(row=>row.map(c=>c.toLowerCase()))):numbers;
     const keys=data.map(row=>mode==='latin'?flick(row,row.filter(Boolean).join(''),'','nf-latin'):mode==='number'?flick(row,row[0],row.slice(1).filter(Boolean).join(' '),'nf-number'):flick(row,row[0]+(row[0]==='わ'?'̲':'')));
     const tool=(txt,fn,cls='')=>toolFeedback(btn(txt,fn,'nf-key nf-tool '+cls));
     const side=(label,fn,active=false)=>tool(label,fn,'nf-side'+(active?' nf-mode-current':''));
@@ -711,7 +726,7 @@ function open(target){
     spaceKey=side('空白',convertOrSpace);
     let lowerLeft,lowerMiddle;
     if(mode==='number'){lowerLeft=flick(brackets,'()[]','','nf-latin');lowerMiddle=keys[9]}
-    else if(mode==='latin'){lowerLeft=side('a/A',()=>{upper=!upper;lastLatinUpper=upper;writeLocal(latinCaseKey,upper);renderKeys();refresh()});lowerMiddle=keys[9]}
+    else if(mode==='latin'){lowerLeft=caseKey();lowerMiddle=keys[9]}
     else{
       variantKey=flick(['☻'],'☻','','nf-side',{chars:currentVariants,apply:ch=>{if(ch==='☻')showSymbols('saved');else if(ch==='゛゜小')alter();else{const prev=Array.from(value.slice(0,pos)).at(-1);if(prev){candidateIndex=-1;replace(pos-prev.length,pos,ch)}}}});lowerLeft=variantKey;lowerMiddle=keys[9]
     }
@@ -719,12 +734,12 @@ function open(target){
     grid.append(side('☆123',()=>changeMode('number'),mode==='number'),keys[0],keys[1],keys[2],backspaceKey(),side('ABC',()=>changeMode('latin'),mode==='latin'),keys[3],keys[4],keys[5],spaceKey,side('あいう',()=>changeMode('kana'),mode==='kana'||mode==='kata'),keys[6],keys[7],keys[8],returnKey,closeKey,lowerLeft,lowerMiddle,keys[10]);syncKeys()
   }
   let unlockPage=()=>{};
-  function finish(action){if(done)return;done=true;try{stopHold();clearTimeout(statusTimer);hideEditMenu();stopDeleteHold()}finally{try{if(dialog.open)dialog.close()}catch{}finally{try{dialog.remove()}finally{unlockPage();if(session?.dialog===dialog)session=null}}}
+  function finish(action){if(done)return;if(action==='commit'&&candidateIndex>=0&&segment()){const chosen=options()[candidateIndex];if(chosen!==undefined)commitCandidate(chosen)}done=true;try{stopHold();clearTimeout(statusTimer);hideEditMenu();stopDeleteHold();stopCaseHold()}finally{try{if(dialog.open)dialog.close()}catch{}finally{try{dialog.remove()}finally{unlockPage();if(session?.dialog===dialog)session=null}}}
     if(!target.isConnected)return;
     if(action==='commit'){target.value=value;target.dispatchEvent(new Event('input',{bubbles:true}));target.dispatchEvent(new Event('change',{bubbles:true}));target.dispatchEvent(new Event('noggy-text-commit',{bubbles:true}))}
     else target.dispatchEvent(new Event('noggy-text-cancel',{bubbles:true}));
   }
-  const bottom=el('div','nf-bottomline');bottom.append(btn('全消去',()=>{remember();clipboardEpoch++;hideEditMenu();value='';selection=null;pos=readingStart=readingEnd=0;candidateIndex=-1;lastTap=null;refresh()}));
+  const bottom=el('div','nf-bottomline');bottom.append(btn('全消去',()=>{remember();clipboardEpoch++;hideEditMenu();value='';lastLatinInsertion=null;selection=null;pos=readingStart=readingEnd=0;candidateIndex=-1;lastTap=null;refresh()}));
   const inputArea=el('div','nf-input-area');inputArea.append(preview,editMenu,clipboardStatus);const keyArea=el('div','nf-key-area');keyArea.append(candidateRow,grid,symbolPanel,bottom);const body=el('div','nf-body');body.append(inputArea,keyArea);dialog.append(head,body);dialog.addEventListener('cancel',e=>{e.preventDefault();finish('cancel')});dialog.addEventListener('close',()=>{if(!done)finish('cancel')});
   // Keep the actual field unfocused; the fixed custom panel is independent of iPadOS.
   target.readOnly=true;target.inputMode='none';target.dataset.noggyIdle='1';delete target.dataset.noggyNative;document.body.append(dialog);session={target,dialog,finish};try{unlockPage=lockKeyboardPage(dialog);if(document.activeElement===target)target.blur();renderKeys();dialog.showModal();refresh();loadMozc().then(()=>{if(!done&&session?.dialog===dialog&&candidateIndex<0){conversionMemo.key='';renderCandidates()}}).catch(()=>{});return true}catch(e){finish('cancel');throw e}
@@ -751,7 +766,7 @@ const shortcutLine=el('div','nf-dict-input');shortcutLine.append(shortcut,button
 const learnLabel=el('label','nf-settings-row'),learnToggle=el('input');learnToggle.type='checkbox';learnToggle.checked=draft.learn;learnToggle.onchange=()=>{draft.learn=learnToggle.checked};learnLabel.append(learnToggle,el('span','','最近確定した変換候補を先頭に表示'));learning.append(el('h3','','変換履歴の学習'),learnLabel,el('p','','同じ読みの変換候補を、直近に確定した順に並べます。履歴はこの端末・ブラウザに保存され、外部には送信されません。'));
 const clear=button('変換履歴を消去',()=>{clear.hidden=true;confirmClear.hidden=false;cancelClear.hidden=false},'nf-danger'),confirmClear=button('履歴を消去する',()=>{if(writeLocal(learnKey,[]))msg('変換履歴を消去しました。');else msg('消去できませんでした。');clear.hidden=false;confirmClear.hidden=cancelClear.hidden=true},'nf-danger'),cancelClear=button('キャンセル',()=>{clear.hidden=false;confirmClear.hidden=cancelClear.hidden=true});confirmClear.hidden=cancelClear.hidden=true;learning.append(clear,confirmClear,cancelClear);
 const footer=el('div','nf-settings-footer');footer.append(button('キャンセル',()=>d.close()),button('設定を保存',()=>{const next=cleanSettings(draft);if(!writeLocal(settingsKey,next)){msg('設定の保存に失敗しました。');return}keyboardSettings=next;d.close()},'nf-done'));d.append(heading,tabs,appearance,dictionaryPanel,learning,status,footer);settingsLayoutCSS(d);d.addEventListener('close',()=>{settingsDialog=null;d.remove()});document.body.append(d);renderLists();update();d.nfUpdate=update;d.showModal()}
-function addSettingsHeader(){if(document.getElementById('openKeyboardSettings'))return;const main=document.querySelector('.app-header .project-header-actions'),factor=window.parent===window?document.querySelector('.factor-heading'):null;const host=(main&&document.getElementById('workspaceMenu'))||main||factor;if(!host)return;css();const b=el('button');b.type='button';b.id='openKeyboardSettings';b.setAttribute('aria-label','キーボード設定');b.title='キーボード設定';const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.7');svg.setAttribute('stroke-linecap','round');const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d','M3 6h18v12H3z M6 9h1m3 0h1m3 0h1m3 0h1M6 12h1m3 0h1m3 0h1m3 0h1M8 15h8');svg.append(p);b.append(svg,el('span','',main?'キーボード設定':'キーボード'));b.onclick=openSettings;const before=main?(host.id==='workspaceMenu'?document.getElementById('openCleaner'):document.getElementById('openManual')):document.getElementById('jumpResult');host.insertBefore(b,before?.parentNode===host?before:null)}
+function addSettingsHeader(){const existing=document.getElementById('openKeyboardSettings');if(existing){existing.onclick=openSettings;return}const main=document.querySelector('.app-header .project-header-actions'),factor=window.parent===window?document.querySelector('.factor-heading'):null;const host=(main&&document.getElementById('workspaceMenu'))||main||factor;if(!host)return;css();const b=el('button');b.type='button';b.id='openKeyboardSettings';b.setAttribute('aria-label','キーボード設定');b.title='キーボード設定';const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.7');svg.setAttribute('stroke-linecap','round');const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d','M3 6h18v12H3z M6 9h1m3 0h1m3 0h1m3 0h1M6 12h1m3 0h1m3 0h1m3 0h1M8 15h8');svg.append(p);b.append(svg,el('span','',main?'キーボード設定':'キーボード'));b.onclick=openSettings;const before=main?(host.id==='workspaceMenu'?document.getElementById('openCleaner'):document.getElementById('openManual')):document.getElementById('jumpResult');host.insertBefore(b,before?.parentNode===host?before:null)}
 
 window.NoggyFlick={open,openSettings,isOpen:()=>!!session,close:()=>session?.finish('cancel')};
 window.addEventListener('pagehide',()=>session?.finish('cancel'));window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change',()=>{if(session)applyKeyboardTheme(session.dialog);if(settingsDialog?.open)settingsDialog.nfUpdate?.()});window.addEventListener('storage',e=>{if(e.key===settingsKey){keyboardSettings=cleanSettings(readLocal(settingsKey,defaults));if(session)applyKeyboardTheme(session.dialog)}});addSettingsHeader();
