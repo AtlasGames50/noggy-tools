@@ -8,31 +8,21 @@ function wrap(ctx,v,max){const out=[];for(const part of str(v).split(/\r?\n/)){l
 function honor(v,s){const t=str(v).trim();return !t||/^(?:[-ー—－]|未定|なし|未入力|tbd)$/i.test(t)||/(?:様|氏|殿|さん|先生)$/.test(t)?t:t+s}
 function phone(ctx,v,max,size){const text=str(v).replace(/\s+/g,'');let n=size;font(ctx,n);while(n>5&&ctx.measureText(text).width>max){n-=.5;font(ctx,n)}return {text,size:n}}
 function crewEntries(v,roles=['2nd','3rd','4th','見習い']){const a=Array.isArray(v)?v.filter(r=>r&&str(r.role).trim()).map(r=>({role:str(r.role).trim(),name:str(r.name)})):Object.keys(v||{}).flatMap(role=>(Array.isArray(v[role])?v[role]:[v[role]]).map(name=>({role,name:str(name)})));return a.sort((a,b)=>(roles.includes(a.role)?roles.indexOf(a.role):roles.length)-(roles.includes(b.role)?roles.indexOf(b.role):roles.length))}
+function isCameraRole(role){return /cam$/i.test(str(role).trim())||/カメ(?:ラ)?$/.test(str(role).trim())}
+function orderedCrew(m){if(Array.isArray(m.crew))return m.crew.filter(r=>r&&typeof r==='object');return [{first:true,role:'1st'},...crewEntries(m.cameras,['Bcam','Ccam','Bカメ','Cカメ']).map(r=>({...r,role:({'Bカメ':'Bcam','Cカメ':'Ccam'})[r.role]||r.role})),...(str(m.dit).trim()||str(m.ditTel).trim()?[{role:'DIT',name:m.dit,tel:m.ditTel}]:[]),...crewEntries(m.assistants)]}
 function header(ctx,m,size){font(ctx,size);const topWidths=[234,156,132,206],topValues=[m.production,honor(m.contact,'様'),m.phone,m.project],top=topValues.map((v,i)=>i===2?[str(v).replace(/\s+/g,'')]:wrap(ctx,v,topWidths[i]-12)),lh=size+3;const phoneTop=phone(ctx,m.phone,topWidths[2]-12,size);font(ctx,size);const ver=str(m.version).trim().replace(/^ver\.?\s*/i,'');const checks=[wrap(ctx,m.checkShop,440),wrap(ctx,ver?'Ver.'+ver:'',250)];const checkH=Math.max(22,Math.max(...checks.map(x=>x.length))*lh+7);const mainH=Math.max(39,Math.max(...top.map(x=>x.length))*lh+10);
-const added=crewEntries(m.assistants),cameras=crewEntries(m.cameras,['Bcam','Ccam','Bカメ','Cカメ']).map(r=>({...r,role:({'Bカメ':'Bcam','Cカメ':'Ccam'})[r.role]||r.role}));
-const assistantCell=(r,w=182)=>({label:r.role,key:'',value:r.name,w,l:r.role==='見習い'?49:39,fit:true});
-const blank=w=>({label:'',key:'',value:'',w,l:0,fit:true});
-const ditPresent=!!str(m.dit).trim(),ditHasTel=ditPresent&&!!str(m.ditTel).trim();
-const cameraCell={label:'CAMERAMAN',key:'camera',w:364,l:126,fit:true};
-const camRow=[cameraCell,...(ditHasTel?[{label:'DIT',key:'dit',w:185,l:43,fit:true},{label:'TEL',key:'ditTel',w:179,l:34}]:[{label:'DIT',key:'dit',w:364,l:60,fit:true}])];
-const first=[{label:'1st',key:'ac',w:added.length>2?150:190,l:added.length>2?37:48,fit:true},{label:'TEL',key:'acTel',w:added.length>2?150:174,l:34}];
-// Keep all crew in a single row whenever their names fit at the minimum readable size.
-let rest=added.slice();
-// Additional assistants remain compact regardless of headcount; unused paper width stays blank.
-function crewCells(width,source=rest,cap=182,isCamera=false){const entries=[];let used=0;while(source.length){const r=source[0];font(ctx,10,true);const label=Math.min(100,Math.max(33,Math.ceil(ctx.measureText(r.role).width)+10));font(ctx,9);const name=isCamera?honor(r.name,'氏'):r.name,need=Math.min(cap,Math.max(label+22,Math.ceil(ctx.measureText(name).width)+label+10));if(entries.length&&used+need>width)break;const w=Math.min(width,need);entries.push({...assistantCell({...r,name},w),l:label});used+=w;source.shift();if(used>=width)break}
-if(!entries.length)return [blank(width)];let spare=width-used;for(let i=0;i<entries.length;i++){const extra=Math.min(cap-entries[i].w,Math.floor(spare/(entries.length-i)));entries[i].w+=extra;spare-=extra}if(spare>0)entries.push(blank(spare));return entries}
+const crew=orderedCrew(m),blank=w=>({label:'',value:'',w,l:0,fit:true});
+const mainLabel=crew.some(r=>!r.first&&isCameraRole(r.role))?'MainCam':'CAMERAMAN';
+const main={label:mainLabel,key:'camera',w:244,l:mainLabel==='MainCam'?82:116,fit:true};
 const defs=[[{label:'使用日',key:'dates',w:432,l:100},{label:'撮影場所',key:'location',w:296,l:132}]];
-if(cameras.length){
- // Keep Main Cam, Bcam and Ccam adjacent on one line; any further camera roles continue below.
- const cameraEntries=[{role:'Main Cam',name:str(m.camera)},...cameras];
- const columns=[243,243,242];
- for(let i=0;i<cameraEntries.length;i+=3){const row=cameraEntries.slice(i,i+3).map((r,j)=>{font(ctx,10,true);return {label:r.role,value:honor(r.name,'氏'),w:columns[j],l:Math.min(115,Math.max(58,Math.ceil(ctx.measureText(r.role).width)+10)),fit:true}});const used=row.reduce((n,d)=>n+d.w,0);if(used<TW)row.push(blank(TW-used));defs.push(row)}
- const acCells=[{label:'1st',key:'ac',w:190,l:48,fit:true},{label:'TEL',key:'acTel',w:174,l:37}];
- if(ditPresent){defs.push([...camRow.slice(1),...acCells])}
- else{acCells.push(...crewCells(TW-364));defs.push(acCells)}
-}else if(ditPresent){first.push(...crewCells(TW-first.reduce((n,d)=>n+d.w,0)));defs.push(camRow,first)}
-else{defs.push([cameraCell,{label:'1st',key:'ac',w:190,l:48,fit:true},{label:'TEL',key:'acTel',w:174,l:37}])}
-while(rest.length)defs.push(crewCells(TW));
+let row=m.crewContinuation?[]:[main],used=m.crewContinuation?0:main.w;
+function finishRow(){if(!row.length)return;if(used<TW)row.push(blank(TW-used));defs.push(row);row=[];used=0}
+function appendCells(cells){const w=cells.reduce((n,d)=>n+d.w,0);if(used+w>TW)finishRow();row.push(...cells);used+=w}
+for(const r of crew){if(r.first){appendCells([{label:'1st',key:'ac',w:172,l:40,fit:true},{label:'TEL',key:'acTel',w:164,l:34,fit:true}]);continue}
+if(!str(r.role).trim())continue;if(r.role==='DIT'&&!str(r.name).trim()&&!str(r.tel).trim())continue;
+font(ctx,10,true);const label=Math.min(100,Math.max(33,Math.ceil(ctx.measureText(r.role).width)+12));const name=isCameraRole(r.role)||r.role==='DIT'?honor(r.name,'氏'):str(r.name);font(ctx,11);const w=Math.min(182,Math.max(116,label+Math.ceil(ctx.measureText(name).width)+14));
+const cells=[{label:r.role,value:name,w,l:Math.min(label,w-32),fit:true}];if(str(r.tel).trim())cells.push({label:'TEL',value:r.tel,w:164,l:34,fit:true});appendCells(cells)}
+finishRow();
 const lines=defs.map(a=>a.map(d=>{font(ctx,size);const v=d.value??(d.key==='camera'||d.key==='dit'?honor(m[d.key],'氏'):m[d.key]);if(d.label==='TEL'){const f=phone(ctx,v,d.w-d.l-10,size);return {...d,lines:[f.text],fontSize:f.size}}let n=size;if(d.fit){while(n>9&&ctx.measureText(str(v)).width>d.w-d.l-10){n-=.5;font(ctx,n)}}return {...d,lines:wrap(ctx,v,d.w-d.l-10),fontSize:n}}));const heights=lines.map(a=>Math.max(23,Math.max(...a.map(d=>d.lines.length*(d.fontSize+3)))+7));font(ctx,size);const sender=wrap(ctx,'発注者：'+str(m.sender),TW-12);const y=49+checkH+HEAD+mainH+heights.reduce((a,b)=>a+b,0);return {topWidths,top,phoneTop,checks,checkH,mainH,lines,heights,sender,y,lh}}
 function lineData(ctx,rows,meta,company,size){const map=Object.fromEntries(groups.map(g=>[g,[]]));
 function style(v,defaultBold){const pts=Number(v?.size);return {size:[8,9,10,11,12,14,16].includes(pts)?pts*4/3:size,bold:typeof v?.bold==='boolean'?v.bold:defaultBold,color:/^#[0-9a-f]{6}$/i.test(str(v?.color))?v.color:'#111111'}}
@@ -45,17 +35,14 @@ function geometry(data,lh,available,compact=false){const need=(g,min,split=false
 function planBase(ctx,meta,rows,company='',compact=false){for(const size of [13,12,11,10]){const hd=header(ctx,meta,size),lh=size+3,avail=BOTTOM-hd.y-hd.sender.length*lh-16;if(avail<(compact?160:400))continue;const data=lineData(ctx,rows,meta,company,size),g=geometry(data,lh,avail,compact);if(g.total<=avail)return {size,header:hd,pages:[{data,g}],company}}
 const size=11,hd=header(ctx,meta,size),lh=size+3,avail=BOTTOM-hd.y-hd.sender.length*lh-16,data=lineData(ctx,rows,meta,company,size);const empty=()=>Object.fromEntries(groups.map(g=>[g,[]]));if(geometry(empty(),lh,avail,compact).total>avail)throw Error('案件情報が長すぎてA4に収まりません。入力内容を短くしてください。');const cursor=Object.fromEntries(groups.map(g=>[g,0])),pages=[];while(groups.some(g=>cursor[g]<data[g].length)){const page=empty();let progress=true,added=0;while(progress){progress=false;for(const g of groups){if(cursor[g]>=data[g].length)continue;page[g].push(data[g][cursor[g]]);if(geometry(page,lh,avail,compact).total<=avail){cursor[g]++;progress=true;added++}else page[g].pop()}}if(!added)throw Error('帳票を分割できません');pages.push({data:page,g:geometry(page,lh,avail,compact)})}if(!pages.length){const page=empty();pages.push({data:page,g:geometry(page,lh,avail,compact)})}return {size,header:hd,pages,company}}
 
-function plan(ctx,meta,rows,company=''){const all=crewEntries(meta.assistants),full={...meta,assistants:all};
+function plan(ctx,meta,rows,company=''){const all=orderedCrew(meta),full={...meta,crew:all};
 try{const normal=planBase(ctx,full,rows,company,false);if(normal.pages.length===1||all.length<=2)return normal;try{const compact=planBase(ctx,full,rows,company,true);if(compact.pages.length<normal.pages.length)return compact}catch{}return normal}catch(err){if(!all.length)throw err}
 try{return planBase(ctx,full,rows,company,true)}catch{}
 const batches=[];let batch=[];
-for(const r of all){const next=[...batch,r],testMeta={...meta,assistants:next},hd=header(ctx,testMeta,11),avail=BOTTOM-hd.y-hd.sender.length*14-16;if(batch.length&&avail<280){batches.push(batch);batch=[r]}else batch=next}if(batch.length)batches.push(batch);
-const primary=planBase(ctx,{...meta,assistants:batches[0]||[]},rows,company,true);
-const pages=primary.pages.map(x=>({...x,header:primary.header,size:primary.size}));
-for(const a of batches.slice(1)){const more=planBase(ctx,{...meta,assistants:a},[],company,true);for(const page of more.pages)pages.push({...page,header:more.header,size:more.size,crewContinuation:true})}
-return {...primary,pages}
+for(const r of all){const next=[...batch,r],hd=header(ctx,{...full,crew:next},11),avail=BOTTOM-hd.y-hd.sender.length*14-16;if(batch.length&&avail<280){batches.push(batch);batch=[r]}else batch=next}if(batch.length)batches.push(batch);
+const primary=planBase(ctx,{...full,crew:batches[0]||[]},rows,company,true),pages=primary.pages.map(x=>({...x,header:primary.header,size:primary.size}));
+for(const a of batches.slice(1)){const more=planBase(ctx,{...full,crew:a,crewContinuation:true},[],company,true);for(const page of more.pages)pages.push({...page,header:more.header,size:more.size,crewContinuation:true})}return {...primary,pages}
 }
-
 function draw(canvas,result,i,meta,scale=1){canvas.width=Math.round(2480*scale);canvas.height=Math.round(3508*scale);const ctx=canvas.getContext('2d',{alpha:false});ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#111';ctx.lineWidth=1.2;ctx.textBaseline='top';const page=result.pages[i],size=page.size??result.size,hd=page.header??result.header,{data,g}=page,lh=size+3;
  function box(x,y,w,h,gray=false){if(gray){ctx.fillStyle='#efefef';ctx.fillRect(x,y,w,h)}ctx.strokeStyle='#111';ctx.strokeRect(x,y,w,h)}
  function txt(text,x,y,w,h,n=size,bold=false,align='center'){font(ctx,n,bold);ctx.textAlign=align;ctx.fillStyle='#111';const a=Array.isArray(text)?text:[str(text)],step=n+3,yy=y+Math.max(3,(h-a.length*step)/2);for(let l=0;l<a.length;l++)ctx.fillText(a[l],align==='center'?x+w/2:align==='right'?x+w-5:x+5,yy+l*step,w-10);ctx.textAlign='left'}
@@ -66,7 +53,7 @@ function draw(canvas,result,i,meta,scale=1){canvas.width=Math.round(2480*scale);
  let y=49;txt(hd.checks[0],X,y,456,hd.checkH,size,false,'left');txt(hd.checks[1],X+456,y,272,hd.checkH,size,false,'right');y+=hd.checkH;
  let xx=X;['会社名','担当者','連絡先','作品名'].forEach((label,k)=>{const w=hd.topWidths[k];heading(label,xx,y,w);box(xx,y+HEAD,w,hd.mainH);txt(hd.top[k],xx,y+HEAD,w,hd.mainH,k===2?hd.phoneTop.size:size);xx+=w});y+=HEAD+hd.mainH;
  hd.lines.forEach((a,k)=>{const h=hd.heights[k];let x=X;for(const d of a){if(d.l){box(x,y,d.l,h,true);txt(d.label,x,y,d.l,h,10,true)}box(x+d.l,y,d.w-d.l,h);txt(d.lines,x+d.l,y,d.w-d.l,h,d.fontSize);x+=d.w}y+=h});
- if(page.crewContinuation){txt('撮影助手（続き）',X,y+8,TW,24,12,true,'left');txt(hd.sender,X,y+38,TW,hd.sender.length*lh+8,size,true);txt((i+1)+' / '+result.pages.length,X,H-35,TW,20,10,false,'right');return}
+ if(page.crewContinuation){txt('撮影部（続き）',X,y+8,TW,24,12,true,'left');txt(hd.sender,X,y+38,TW,hd.sender.length*lh+8,size,true);txt((i+1)+' / '+result.pages.length,X,H-35,TW,20,10,false,'right');return}
  const extra=Math.max(0,g.available-g.total),top=g.top+Math.floor(extra*.15),le=g.le+Math.floor(extra*.12),ac=g.ac+Math.floor(extra*.48),fb=g.fb+Math.floor(extra*.08),ot=g.ot+Math.floor(extra*.12),re=g.re+extra-Math.floor(extra*.15)-Math.floor(extra*.12)-Math.floor(extra*.48)-Math.floor(extra*.08)-Math.floor(extra*.12);
  const cameraH=g.ca+HEAD;block('CAMERA',X,y,HALF,cameraH);block('MEDIA/READER',X,y+cameraH,HALF,top-cameraH);block('MONITOR',X+HALF,y,HALF,top);y+=top;block('LENSES',X,y,TW,le,true);y+=le;block('ACCESSORISE',X,y,TW,ac,true);y+=ac;block('FILTERS',X,y,HALF,fb);block('BATTERY',X+HALF,y,HALF,fb);y+=fb;block('OTHERS',X,y,TW,ot,true);y+=ot;block('備考',X,y,TW,re);y+=re;
  txt(hd.sender,X,y+4,TW,hd.sender.length*lh+8,size,true);if(result.pages.length>1)txt((i+1)+' / '+result.pages.length,X,H-35,TW,20,10,false,'right');
