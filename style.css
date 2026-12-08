@@ -108,3 +108,5 @@ header .reloadApp{width:36px;height:36px;flex:0 0 36px;border:1px solid #c5d9d0;
 #invoice .invActions{display:flex;gap:8px;padding:8px 12px;border-top:1px solid #d9e4db;background:#f5f8f6}
 #invoice .invActions button{flex:1}
 #invStatus{font-size:12px;color:#30483f;padding:5px}
+
+#invoice .invRole select{max-width:none;flex:1} #invoice #invCustomRole{margin-bottom:9px} #invoice .invZipPanel,#invoice .invEffectiveMail{grid-column:1/-1;font-size:12px;color:#53675b} #invoice .invZipPanel{display:flex;flex-direction:column;gap:5px} #invoice .invZipPanel>button{align-self:flex-start} #invoice .invZipChoice{display:block;text-align:left;white-space:normal;margin:5px 0;width:100%} #invoice .invEffectiveMail{overflow-wrap:anywhere;padding:6px 0}
