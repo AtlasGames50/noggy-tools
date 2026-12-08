@@ -7,9 +7,9 @@ function font(ctx,n,bold=false){ctx.font=(bold?'600 ':'400 ')+n+'px '+family}
 function wrap(ctx,v,max){const out=[];for(const part of str(v).split(/\r?\n/)){let line='';for(const ch of part){if(line&&ctx.measureText(line+ch).width>max){out.push(line);line=ch}else line+=ch}out.push(line)}return out.length?out:['']}
 function honor(v,s){const t=str(v).trim();return !t||/^(?:[-ー—－]|未定|なし|未入力|tbd)$/i.test(t)||/(?:様|氏|殿|さん|先生)$/.test(t)?t:t+s}
 function phone(ctx,v,max,size){const text=str(v).replace(/\s+/g,'');let n=size;font(ctx,n);while(n>5&&ctx.measureText(text).width>max){n-=.5;font(ctx,n)}return {text,size:n}}
-function crewEntries(v){const roles=['2nd','3rd','4th','見習い'],a=Array.isArray(v)?v.filter(r=>r&&roles.includes(r.role)).map(r=>({role:r.role,name:str(r.name)})):roles.flatMap(role=>v&&Object.prototype.hasOwnProperty.call(v,role)?(Array.isArray(v[role])?v[role]:[v[role]]).map(name=>({role,name:str(name)})):[]);return a.sort((a,b)=>roles.indexOf(a.role)-roles.indexOf(b.role))}
+function crewEntries(v,roles=['2nd','3rd','4th','見習い']){const a=Array.isArray(v)?v.filter(r=>r&&str(r.role).trim()).map(r=>({role:str(r.role).trim(),name:str(r.name)})):Object.keys(v||{}).flatMap(role=>(Array.isArray(v[role])?v[role]:[v[role]]).map(name=>({role,name:str(name)})));return a.sort((a,b)=>(roles.includes(a.role)?roles.indexOf(a.role):roles.length)-(roles.includes(b.role)?roles.indexOf(b.role):roles.length))}
 function header(ctx,m,size){font(ctx,size);const topWidths=[234,156,132,206],topValues=[m.production,honor(m.contact,'様'),m.phone,m.project],top=topValues.map((v,i)=>i===2?[str(v).replace(/\s+/g,'')]:wrap(ctx,v,topWidths[i]-12)),lh=size+3;const phoneTop=phone(ctx,m.phone,topWidths[2]-12,size);font(ctx,size);const ver=str(m.version).trim().replace(/^ver\.?\s*/i,'');const checks=[wrap(ctx,m.checkShop,440),wrap(ctx,ver?'Ver.'+ver:'',250)];const checkH=Math.max(22,Math.max(...checks.map(x=>x.length))*lh+7);const mainH=Math.max(39,Math.max(...top.map(x=>x.length))*lh+10);
-const added=crewEntries(m.assistants);
+const added=crewEntries(m.assistants),cameras=crewEntries(m.cameras,['Bカメ','Cカメ']);
 const assistantCell=(r,w=182)=>({label:r.role,key:'',value:r.name,w,l:r.role==='見習い'?49:39,fit:true});
 const blank=w=>({label:'',key:'',value:'',w,l:0,fit:true});
 const ditPresent=!!str(m.dit).trim(),ditHasTel=ditPresent&&!!str(m.ditTel).trim();
@@ -19,11 +19,11 @@ const first=[{label:'1st',key:'ac',w:added.length>2?150:190,l:added.length>2?37:
 // Keep all crew in a single row whenever their names fit at the minimum readable size.
 let rest=added.slice();
 // Additional assistants remain compact regardless of headcount; unused paper width stays blank.
-function crewCells(width){const entries=[];let used=0;const cap=182;font(ctx,9);while(rest.length){const r=rest[0],label=r.role==='見習い'?43:33,need=Math.min(cap,Math.max(label+22,Math.ceil(ctx.measureText(r.name).width)+label+10));if(entries.length&&used+need>width)break;const w=Math.min(width,need);entries.push({...assistantCell(r,w),l:label});used+=w;rest.shift();if(used>=width)break}
+function crewCells(width,source=rest,cap=182,isCamera=false){const entries=[];let used=0;while(source.length){const r=source[0];font(ctx,10,true);const label=Math.min(100,Math.max(33,Math.ceil(ctx.measureText(r.role).width)+10));font(ctx,9);const name=isCamera?honor(r.name,'氏'):r.name,need=Math.min(cap,Math.max(label+22,Math.ceil(ctx.measureText(name).width)+label+10));if(entries.length&&used+need>width)break;const w=Math.min(width,need);entries.push({...assistantCell({...r,name},w),l:label});used+=w;source.shift();if(used>=width)break}
 if(!entries.length)return [blank(width)];let spare=width-used;for(let i=0;i<entries.length;i++){const extra=Math.min(cap-entries[i].w,Math.floor(spare/(entries.length-i)));entries[i].w+=extra;spare-=extra}if(spare>0)entries.push(blank(spare));return entries}
 const defs=[[{label:'使用日',key:'dates',w:432,l:100},{label:'撮影場所',key:'location',w:296,l:132}]];
-if(ditPresent){first.push(...crewCells(TW-first.reduce((n,d)=>n+d.w,0)));defs.push(camRow,first)}
-else{defs.push([cameraCell,{label:'1st',key:'ac',w:190,l:48,fit:true},{label:'TEL',key:'acTel',w:174,l:37}])}
+if(ditPresent){defs.push(camRow);while(cameras.length)defs.push(crewCells(TW,cameras,182,true));first.push(...crewCells(TW-first.reduce((n,d)=>n+d.w,0)));defs.push(first)}
+else{defs.push([cameraCell,{label:'1st',key:'ac',w:190,l:48,fit:true},{label:'TEL',key:'acTel',w:174,l:37}]);while(cameras.length)defs.push(crewCells(TW,cameras,182,true))}
 while(rest.length)defs.push(crewCells(TW));
 const lines=defs.map(a=>a.map(d=>{font(ctx,size);const v=d.value??(d.key==='camera'||d.key==='dit'?honor(m[d.key],'氏'):m[d.key]);if(d.label==='TEL'){const f=phone(ctx,v,d.w-d.l-10,size);return {...d,lines:[f.text],fontSize:f.size}}let n=size;if(d.fit){while(n>9&&ctx.measureText(str(v)).width>d.w-d.l-10){n-=.5;font(ctx,n)}}return {...d,lines:wrap(ctx,v,d.w-d.l-10),fontSize:n}}));const heights=lines.map(a=>Math.max(23,Math.max(...a.map(d=>d.lines.length*(d.fontSize+3)))+7));font(ctx,size);const sender=wrap(ctx,'発注者：'+str(m.sender),TW-12);const y=49+checkH+HEAD+mainH+heights.reduce((a,b)=>a+b,0);return {topWidths,top,phoneTop,checks,checkH,mainH,lines,heights,sender,y,lh}}
 function lineData(ctx,rows,meta,company,size){const map=Object.fromEntries(groups.map(g=>[g,[]]));
