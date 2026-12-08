@@ -42,7 +42,7 @@ for(const a of batches.slice(1)){const more=planBase(ctx,{...meta,assistants:a},
 return {...primary,pages}
 }
 
-function draw(canvas,result,i,meta){canvas.width=2480;canvas.height=3508;const ctx=canvas.getContext('2d',{alpha:false});ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#111';ctx.lineWidth=1.2;ctx.textBaseline='top';const page=result.pages[i],size=page.size??result.size,hd=page.header??result.header,{data,g}=page,lh=size+3;
+function draw(canvas,result,i,meta,scale=1){canvas.width=Math.round(2480*scale);canvas.height=Math.round(3508*scale);const ctx=canvas.getContext('2d',{alpha:false});ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#111';ctx.lineWidth=1.2;ctx.textBaseline='top';const page=result.pages[i],size=page.size??result.size,hd=page.header??result.header,{data,g}=page,lh=size+3;
  function box(x,y,w,h,gray=false){if(gray){ctx.fillStyle='#efefef';ctx.fillRect(x,y,w,h)}ctx.strokeStyle='#111';ctx.strokeRect(x,y,w,h)}
  function txt(text,x,y,w,h,n=size,bold=false,align='center'){font(ctx,n,bold);ctx.textAlign=align;ctx.fillStyle='#111';const a=Array.isArray(text)?text:[str(text)],step=n+3,yy=y+Math.max(3,(h-a.length*step)/2);for(let l=0;l<a.length;l++)ctx.fillText(a[l],align==='center'?x+w/2:align==='right'?x+w-5:x+5,yy+l*step,w-10);ctx.textAlign='left'}
  function heading(label,x,y,w){box(x,y,w,HEAD,true);txt(label,x,y,w,HEAD,11,true)}
