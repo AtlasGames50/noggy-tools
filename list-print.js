@@ -17,7 +17,7 @@ const mainLabel=(m.hasAdditionalCamera??crew.some(r=>!r.first&&isCameraRole(r.ro
 function roleWidth(label){font(ctx,10,true);return Math.min(116,Math.max(33,Math.ceil(ctx.measureText(label).width)+12))}
 function crewCell(label,value,key=''){return {label,value,key,l:roleWidth(label),fit:true}}
 const main=crewCell(mainLabel,undefined,'camera');
-const defs=[[{label:'使用日',key:'dates',w:432,l:100},{label:'撮影場所',key:'location',w:296,l:132}]];
+const defs=[[{label:'使用日',key:'dates',w:TW,l:100}],[{label:'返却日',key:'returnDate',w:260,l:100},{label:'撮影場所',key:'location',w:468,l:132}]];if(!str(m.returnDate).trim())defs[1]=[{label:'撮影場所',key:'location',w:TW,l:100}];
 const explicit=crew.some(r=>Number.isInteger(r.row)&&r.row>0);
 let row=m.crewContinuation?[]:[main],logical=m.crewContinuation?(crew[0]?.row||1):1;
 function telMin(d){font(ctx,9);return Math.max(70,Math.min(130,Math.ceil(ctx.measureText(str(d.value??m[d.key]).replace(/\s+/g,'')).width)+12))}

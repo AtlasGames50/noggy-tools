@@ -180,3 +180,13 @@ header .reloadApp{width:36px;height:36px;flex:0 0 36px;border:1px solid #c5d9d0;
 #invoice .invActions button{min-height:42px;font-size:14px}
 @media(min-width:740px){#invoice .invContent{padding:12px 18px 24px}#invoice .invFormCards{grid-template-columns:repeat(2,minmax(0,1fr))}#invoice .invProfile{grid-column:1/-1}#invoice .invProfile .invGrid{grid-template-columns:repeat(2,minmax(0,1fr))}#invoice .invHero{max-width:none}}
 @media(max-width:360px){#invoice .invCard{padding:11px}#invoice .invGrid{gap:9px 8px}#invoice input[type=date]{font-size:14px;padding:6px 3px}#invoice .invHeadingActions button{padding:7px 8px}#invoice .invZipSearch{padding:8px 9px}}
+
+/* Multi-date editor shared by invoice and equipment list. */
+.ngDateEditor{min-width:0;display:flex;flex-direction:column;gap:8px;background:#f7faf8;border:1px solid #dce7df;border-radius:10px;padding:10px;grid-column:1/-1}
+.ngDateHead{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#30483f;font-size:13px}.ngDateCount{font-size:12px;color:#397c6c;background:#e3eee6;border-radius:6px;padding:3px 7px;white-space:nowrap}
+.ngDateRows{display:flex;flex-direction:column;gap:8px;min-width:0}.ngDateRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 28px;gap:6px;align-items:end;min-width:0}
+.ngDateRow label{display:flex;flex-direction:column;gap:4px;min-width:0}.ngDateRow label span{font-size:11px;line-height:1.4;color:#53675b;white-space:normal}
+.ngDateRow input[type=date],#invoice .ngDateRow input[type=date]{display:block;appearance:none;-webkit-appearance:none;width:100%;min-width:0!important;max-width:100%;height:40px;min-height:40px;margin:0;padding:6px 3px;border:1px solid #cddbd2;background:white;border-radius:7px;text-align:left;text-align-last:left;font-size:14px;overflow:hidden;box-sizing:border-box;color:var(--ink)}
+.ngDateRow input[type=date]::-webkit-date-and-time-value{min-width:0;text-align:left;margin:0}.ngDateRow input[type=date]::-webkit-datetime-edit{padding:0;min-width:0}.ngDateRow input[type=date]::-webkit-calendar-picker-indicator{margin:0;padding:0}
+.ngDateRemove{width:28px;height:40px;padding:0;display:grid;place-items:center;font-size:19px;color:#8c655b;background:#f2eae6;border-radius:7px}.ngDateAdd{align-self:flex-start;padding:7px 10px}.ngDateHint,.ngDateError,.ngDateSummary{font-size:11px;line-height:1.5;overflow-wrap:anywhere;color:#53675b}.ngDateError{color:#a04a3b}.ngDateSummary{font-size:12px;color:#30483f}.ngDateError:empty,.ngDateSummary:empty{display:none}
+@media(max-width:360px){.ngDateEditor{padding:7px}.ngDateRow{gap:4px;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 24px}.ngDateRemove{width:24px}.ngDateRow input[type=date],#invoice .ngDateRow input[type=date]{font-size:12px}}
