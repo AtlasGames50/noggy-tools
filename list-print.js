@@ -18,8 +18,9 @@ const camRow=[cameraCell,...(ditHasTel?[{label:'DIT',key:'dit',w:185,l:43,fit:tr
 const first=[{label:'1st',key:'ac',w:added.length>2?150:190,l:added.length>2?37:48,fit:true},{label:'TEL',key:'acTel',w:added.length>2?150:174,l:34}];
 // Keep all crew in a single row whenever their names fit at the minimum readable size.
 let rest=added.slice();
-function crewCells(width){const entries=[];let used=0;font(ctx,9);while(rest.length){const r=rest[0],label=r.role==='見習い'?43:33,need=Math.max(label+22,Math.ceil(ctx.measureText(r.name).width)+label+10);if(entries.length&&used+need>width)break;const w=Math.min(width,need);entries.push({...assistantCell(r,w),l:label});used+=w;rest.shift();if(used>=width)break}
-if(!entries.length)return [blank(width)];let spare=width-used;for(let i=0;i<entries.length;i++){const extra=Math.floor(spare/(entries.length-i));entries[i].w+=extra;spare-=extra}return entries}
+// Additional assistants remain compact regardless of headcount; unused paper width stays blank.
+function crewCells(width){const entries=[];let used=0;const cap=182;font(ctx,9);while(rest.length){const r=rest[0],label=r.role==='見習い'?43:33,need=Math.min(cap,Math.max(label+22,Math.ceil(ctx.measureText(r.name).width)+label+10));if(entries.length&&used+need>width)break;const w=Math.min(width,need);entries.push({...assistantCell(r,w),l:label});used+=w;rest.shift();if(used>=width)break}
+if(!entries.length)return [blank(width)];let spare=width-used;for(let i=0;i<entries.length;i++){const extra=Math.min(cap-entries[i].w,Math.floor(spare/(entries.length-i)));entries[i].w+=extra;spare-=extra}if(spare>0)entries.push(blank(spare));return entries}
 const defs=[[{label:'使用日',key:'dates',w:432,l:100},{label:'撮影場所',key:'location',w:296,l:132}]];
 if(ditPresent){first.push(...crewCells(TW-first.reduce((n,d)=>n+d.w,0)));defs.push(camRow,first)}
 else{defs.push([cameraCell,{label:'1st',key:'ac',w:190,l:48,fit:true},{label:'TEL',key:'acTel',w:174,l:37}])}
