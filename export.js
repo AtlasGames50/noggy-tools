@@ -18,21 +18,21 @@ function cellFont(ctx,text,max,base=12,bold=false){font(ctx,base,bold);const mea
 function plan(ctx,rows,shootRanges=[]){font(ctx,14,true);const dates=NoggyDates.displayLines(shootRanges,ctx,W-2*M-90),head=dates.length?106+Math.max(0,dates.length-1)*18:HEAD;if(head>350)throw Error('撮影日が多すぎて帳票に収まりません。');const rowH=(BOTTOM-head-TH)/ROWS_PER_PAGE;const makePage=()=>Object.assign([],{head,dates});const pages=[makePage()];for(let i=0;i<rows.length;i++){if(i&&i%ROWS_PER_PAGE===0)pages.push(makePage());pages.at(-1).push({index:i,y:head+TH+(i%ROWS_PER_PAGE)*rowH,height:rowH,cells:values(rows[i],i).map(singleLine)})}return pages}
 function draw(canvas,page,pageNo,pageCount,project,total,unknown,count,scale=1){
  canvas.width=Math.round(PW*scale);canvas.height=Math.round(PH*scale);const ctx=canvas.getContext('2d',{alpha:false});ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
- const ink='#203a32',muted='#526b60',line='#d6e2db',tint='#edf4f0',tableW=W-2*M;
+ const ink='#202020',muted='#555555',line='#d6d6d6',tint='#f0f0f0',tableW=W-2*M;
  const text=(v,x,y,max)=>ctx.fillText(str(v),x,y,max);
  const rule=(x1,y1,x2,y2,color=line)=>{ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()};
  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.textBaseline='top';ctx.textAlign='left';
- ctx.fillStyle='#538675';ctx.fillRect(M,22,5,28);ctx.fillStyle=ink;font(ctx,23,true);text('機材オーダーシート',M+15,20,690);
+ ctx.fillStyle='#555555';ctx.fillRect(M,22,5,28);ctx.fillStyle=ink;font(ctx,23,true);text('機材オーダーシート',M+15,20,690);
  ctx.fillStyle=muted;font(ctx,11,true);text('案件名',M,55,65);ctx.fillStyle=ink;font(ctx,14,true);text(project||'—',M+65,53,680);
  ctx.textAlign='right';ctx.fillStyle=muted;font(ctx,11);text('登録 '+count+' 行　｜　'+pageNo+' / '+pageCount,W-M,24,250);
  ctx.fillStyle=ink;font(ctx,15,true);text('合計 '+total,W-M,52,260);ctx.textAlign='left';
  const head=page.head??HEAD,dates=page.dates||[];if(dates.length){ctx.fillStyle=tint;ctx.fillRect(M,73,tableW,dates.length*18+9);ctx.fillStyle=muted;font(ctx,12,true);text('使用日',M+10,80,66);ctx.fillStyle=ink;font(ctx,14,true);dates.forEach((v,i)=>text(v,M+78,78+i*18,tableW-90))}
- ctx.fillStyle='#dcebe4';ctx.fillRect(M,head,tableW,TH);ctx.textBaseline='middle';ctx.lineWidth=.65;
- let x=M;for(let k=0;k<widths.length;k++){const w=widths[k];cellFont(ctx,labels[k],w-6,12,true);ctx.fillStyle=ink;ctx.textAlign=k===8?'left':'center';text(labels[k],k===8?x+6:x+w/2,head+TH/2,w-6);if(k)rule(x,head+5,x,head+TH-5,'#c5d7cd');x+=w}
- rule(M,head+TH,W-M,head+TH,'#acc5b8');
- for(const row of page){x=M;ctx.fillStyle=row.index%2?'#f7faf8':'#fff';ctx.fillRect(M,row.y,tableW,row.height);
+ ctx.fillStyle='#e2e2e2';ctx.fillRect(M,head,tableW,TH);ctx.textBaseline='middle';ctx.lineWidth=.65;
+ let x=M;for(let k=0;k<widths.length;k++){const w=widths[k];cellFont(ctx,labels[k],w-6,12,true);ctx.fillStyle=ink;ctx.textAlign=k===8?'left':'center';text(labels[k],k===8?x+6:x+w/2,head+TH/2,w-6);if(k)rule(x,head+5,x,head+TH-5,'#c8c8c8');x+=w}
+ rule(M,head+TH,W-M,head+TH,'#aaaaaa');
+ for(const row of page){x=M;ctx.fillStyle=row.index%2?'#f8f8f8':'#fff';ctx.fillRect(M,row.y,tableW,row.height);
   for(let k=0;k<widths.length;k++){const w=widths[k],pad=k===3||k===8?6:4,max=w-pad*2,value=row.cells[k],center=[0,4,5].includes(k),right=k===6;
-   if(k)rule(x,row.y,x,row.y+row.height,'#e3ebe6');ctx.save();ctx.beginPath();ctx.rect(x+1,row.y+1,w-2,row.height-2);ctx.clip();cellFont(ctx,value,max,Math.min(k===7?10.5:12,row.height-3),k===3||k===6);ctx.fillStyle=k===7?'#45685c':k===0?muted:ink;ctx.textAlign=center?'center':right?'right':'left';text(value,center?x+w/2:right?x+w-pad:x+pad,row.y+row.height/2,max);ctx.restore();x+=w
+   if(k)rule(x,row.y,x,row.y+row.height,'#e5e5e5');ctx.save();ctx.beginPath();ctx.rect(x+1,row.y+1,w-2,row.height-2);ctx.clip();cellFont(ctx,value,max,Math.min(k===7?10.5:12,row.height-3),k===3||k===6);ctx.fillStyle=k===7?'#444444':k===0?muted:ink;ctx.textAlign=center?'center':right?'right':'left';text(value,center?x+w/2:right?x+w-pad:x+pad,row.y+row.height/2,max);ctx.restore();x+=w
   }
   rule(M,row.y+row.height,W-M,row.y+row.height)
  }
