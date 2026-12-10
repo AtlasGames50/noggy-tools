@@ -257,3 +257,6 @@ header .reloadApp{width:36px;height:36px;flex:0 0 36px;border:1px solid #c5d9d0;
 
 /* Simplified day header: date and delete only */
 #labor .laborDayHead:first-child{grid-template-columns:minmax(0,1fr) 32px;align-items:end}#labor .laborDay .laborButtons{order:2}
+
+/* Equipment check day selection and assistant schedule copying */
+#labor .laborCheckDays{display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,1fr);gap:8px;align-items:center;min-width:0}#labor .laborCheckDays select{height:34px;min-height:34px;text-align:center}#labor .laborCopyAction{display:flex;justify-content:flex-end}#labor .laborCopyAction button{max-width:100%;white-space:normal;font-size:11px;padding:8px 11px;border:1px solid var(--line);background:#f4f8f5}
