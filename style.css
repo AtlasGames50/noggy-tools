@@ -260,3 +260,6 @@ header .reloadApp{width:36px;height:36px;flex:0 0 36px;border:1px solid #c5d9d0;
 
 /* Equipment check day selection and assistant schedule copying */
 #labor .laborCheckDays{display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,1fr);gap:8px;align-items:center;min-width:0}#labor .laborCheckDays select{height:34px;min-height:34px;text-align:center}#labor .laborCopyAction{display:flex;justify-content:flex-end}#labor .laborCopyAction button{max-width:100%;white-space:normal;font-size:11px;padding:8px 11px;border:1px solid var(--line);background:#f4f8f5}
+
+/* Shared compact date ranges; wrap only between date ranges. */
+.ngDateSummary{line-height:1.65;display:flex;flex-wrap:wrap;column-gap:3px;row-gap:0;font-variant-numeric:tabular-nums}.ngDateToken{white-space:nowrap;max-width:100%}#orderShootRanges{margin:0 10px 10px}#orderShootRanges .ngDateRows{max-width:600px}
