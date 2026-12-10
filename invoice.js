@@ -57,9 +57,9 @@ t('下記の通り、ご請求申し上げます。',26,158,8);
 rect(26,170,368,34,'#f0f1f2');t('ご請求金額',38,191,10,true);fitText(yen(c.total),350,192,220,23,true,'right');t('（税込）',384,191,8,false,'right');
 const hasProjectNo=String(x.projectNo??'').trim()!=='';let detailY=220;
 for(const r of [['案件名',x.project],...(hasProjectNo?[['案件番号',x.projectNo]]:[])]){t(r[0],27,detailY,8,true);fitText(r[1],98,detailY,296,8);line(26,detailY+5,394,detailY+5);detailY+=14}
-if(ctx)ctx.font='8px sans-serif';const shootLines=ctx?.measureText?NoggyDates.measuredLines(invoiceDates(x),ctx,296):NoggyDates.lines(invoiceDates(x));if(!shootLines.length)shootLines.push('');
-for(let i=0;i<shootLines.length;i++){if(detailY>550){newPage();detailY=y}if(i===0||detailY===65)t(i===0?'撮影日':'撮影日（続き）',27,detailY,8,true);fitText(shootLines[i],98,detailY,296,8);detailY+=12}
-line(26,detailY-7,394,detailY-7);y=detailY+17;
+if(ctx)ctx.font='600 9px sans-serif';const shootLines=ctx?.measureText?NoggyDates.displayLines(invoiceDates(x),ctx,286):NoggyDates.lines(invoiceDates(x),48);if(!shootLines.length)shootLines.push('—');
+for(let i=0;i<shootLines.length;){if(detailY+20>550){newPage();detailY=y}const count=Math.min(shootLines.length-i,Math.max(1,Math.floor((550-detailY-8)/13)));const height=count*13+9;rect(26,detailY-9,368,height,'#f3f4f5');t(i===0?'撮影日':'撮影日（続き）',33,detailY+3,8,true);for(let j=0;j<count;j++)fitText(shootLines[i+j],98,detailY+3+j*13,286,9,true);detailY+=height;i+=count}
+y=detailY+10;
 function section(title,head,rows,sum,kind){if(!rows.length)return;
 function header(){if(kind==='labor')t('役職：'+roleName(x),394,y+5,8,false,'right');else t(title,26,y+5,9,true);
 y+=9;rect(26,y,368,14,'#e3e5e7');head.forEach((r,i)=>t(r[0],r[1],y+10,7.8,true,r[2]));y+=14}
