@@ -55,7 +55,7 @@ function openHistory(){$('laborHistoryRows').innerHTML=state.history.map(h=>'<di
 function fresh(){if(state.draft.staff.length&&!confirm('新規見積もりに切り替えますか？ 未保存の入力は消えます。'))return;state.draft=blank();render();persist()}
 // Shared PDF/image/preview pagination. Keep a complete assistant together whenever possible.
 const PDF_CAP=32, PDF_NOTE='※計算の際に生じる端数は小数点第3位を四捨五入いたします。';
-function pdfNames(s){const name=String(s.name||'').trim();if(+s.count<=1)return name;return name.replace(/\s*[,、，／/・;；]\s*/g,'　／　').replace(/(?<![／　])[ \t　]+(?![／　])/g,'　　')}
+function pdfNames(s){const name=String(s.name||'').trim();if(+s.count<=1)return name;return /[,、，／/;；]/.test(name)?name.split(/\s*[,、，／/;；]\s*/).filter(Boolean).join('　／　'):name.replace(/[\s　]+/g,'　　')}
 function plan(ctx,data){
  const pages=[[]], current=()=>pages[pages.length-1], room=()=>PDF_CAP-current().length, next=()=>{if(current().length)pages.push([])}, add=lines=>current().push(...lines);
  for(let si=0;si<data.staff.length;si++){
@@ -75,6 +75,7 @@ function plan(ctx,data){
     if(remaining+reserve<=room()){const part=g.rows.slice(offset);if(offset)part[0]={...part[0],date:g.date};add(part);offset=g.rows.length;break}
     if(room()===0||(last&&remaining<=1)){next();add([continued]);continue}
     let take=Math.min(room(),remaining-(last?1:0));
+    if(last&&remaining>=4&&remaining-take<3)take=remaining-3;
     if(take<=0){next();add([continued]);continue}
     const part=g.rows.slice(offset,offset+take);if(offset)part[0]={...part[0],date:g.date};add(part);offset+=take;
     if(offset<g.rows.length){next();add([continued])}
