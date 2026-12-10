@@ -16,15 +16,27 @@ function values(r,i){return [i+1,r.company,r.category,r.name,r.days,r.qty,price(
 const singleLine=v=>str(v).replace(/\r\n|\r|\n/g,' ').replace(/\t/g,' ');
 function cellFont(ctx,text,max,base=12,bold=false){font(ctx,base,bold);const measured=ctx.measureText(text).width;let n=measured>max?Math.max(.1,Math.floor(base*max/measured*100)/100):base;font(ctx,n,bold);while(n>.1&&ctx.measureText(text).width>max){n=Math.max(.1,Math.floor((n-.05)*100)/100);font(ctx,n,bold)}return n}
 function plan(ctx,rows,shootRanges=[]){font(ctx,14,true);const dates=NoggyDates.displayLines(shootRanges,ctx,W-2*M-90),head=dates.length?106+Math.max(0,dates.length-1)*18:HEAD;if(head>350)throw Error('撮影日が多すぎて帳票に収まりません。');const rowH=(BOTTOM-head-TH)/ROWS_PER_PAGE;const makePage=()=>Object.assign([],{head,dates});const pages=[makePage()];for(let i=0;i<rows.length;i++){if(i&&i%ROWS_PER_PAGE===0)pages.push(makePage());pages.at(-1).push({index:i,y:head+TH+(i%ROWS_PER_PAGE)*rowH,height:rowH,cells:values(rows[i],i).map(singleLine)})}return pages}
-function draw(canvas,page,pageNo,pageCount,project,total,unknown,count,scale=1){canvas.width=Math.round(PW*scale);canvas.height=Math.round(PH*scale);const ctx=canvas.getContext('2d',{alpha:false});ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.textBaseline='top';ctx.fillStyle='#30483f';font(ctx,23,true);ctx.fillText('機材オーダーシート',M,23);font(ctx,13);ctx.fillText(fit(ctx,'案件名：'+(project||'—'),710),M,55);font(ctx,12);ctx.textAlign='right';ctx.fillText('登録 '+count+' 行　｜　'+pageNo+' / '+pageCount,W-M,31);ctx.fillText('合計 '+total,W-M,57);ctx.textAlign='left';const head=page.head??HEAD;const dates=page.dates||[];if(dates.length){ctx.fillStyle='#f2f6f3';ctx.fillRect(M,73,W-2*M,dates.length*18+9);ctx.fillStyle='#42584d';font(ctx,12,true);ctx.fillText('使用日',M+9,80);ctx.fillStyle='#18362e';font(ctx,14,true);dates.forEach((v,i)=>ctx.fillText(v,M+78,78+i*18,W-2*M-90))}
- ctx.fillStyle='#e4efe8';ctx.fillRect(M,head,W-2*M,TH);let x=M;ctx.strokeStyle='#c5d5ca';ctx.lineWidth=.7;ctx.textBaseline='middle';
- for(let k=0;k<widths.length;k++){const w=widths[k];cellFont(ctx,labels[k],w-6,12,true);ctx.fillStyle='#30483f';ctx.textAlign='center';ctx.fillText(labels[k],x+w/2,head+TH/2,w-6);ctx.strokeRect(x,head,w,TH);x+=w}
- for(const row of page){x=M;ctx.fillStyle=row.index%2?'#f7faf8':'#fff';ctx.fillRect(M,row.y,W-2*M,row.height);
- for(let k=0;k<widths.length;k++){const w=widths[k],pad=4,max=w-pad*2,text=row.cells[k],center=[0,4,5].includes(k),right=k===6;
- ctx.strokeStyle='#d7e2da';ctx.strokeRect(x,row.y,w,row.height);ctx.save();ctx.beginPath();ctx.rect(x+1,row.y+1,w-2,row.height-2);ctx.clip();
- cellFont(ctx,text,max,12);ctx.fillStyle=k===7?'#406c63':'#30483f';ctx.textAlign=center?'center':right?'right':'left';ctx.fillText(text,center?x+w/2:right?x+w-pad:x+pad,row.y+row.height/2,max);ctx.restore();x+=w}}
- ctx.textBaseline='top';ctx.textAlign='left';
- font(ctx,11);ctx.fillStyle='#64776c';ctx.fillText(fit(ctx,unknown||'※ 未入力の空行は出力していません。',W-2*M-110),M,760);ctx.textAlign='right';ctx.fillText('A4 横　'+pageNo+'/'+pageCount,W-M,760);ctx.textAlign='left';
+function draw(canvas,page,pageNo,pageCount,project,total,unknown,count,scale=1){
+ canvas.width=Math.round(PW*scale);canvas.height=Math.round(PH*scale);const ctx=canvas.getContext('2d',{alpha:false});ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
+ const ink='#203a32',muted='#526b60',line='#d6e2db',tint='#edf4f0',tableW=W-2*M;
+ const text=(v,x,y,max)=>ctx.fillText(str(v),x,y,max);
+ const rule=(x1,y1,x2,y2,color=line)=>{ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()};
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.textBaseline='top';ctx.textAlign='left';
+ ctx.fillStyle='#538675';ctx.fillRect(M,22,5,28);ctx.fillStyle=ink;font(ctx,23,true);text('機材オーダーシート',M+15,20,690);
+ ctx.fillStyle=muted;font(ctx,11,true);text('案件名',M,55,65);ctx.fillStyle=ink;font(ctx,14,true);text(project||'—',M+65,53,680);
+ ctx.textAlign='right';ctx.fillStyle=muted;font(ctx,11);text('登録 '+count+' 行　｜　'+pageNo+' / '+pageCount,W-M,24,250);
+ ctx.fillStyle=ink;font(ctx,15,true);text('合計 '+total,W-M,52,260);ctx.textAlign='left';
+ const head=page.head??HEAD,dates=page.dates||[];if(dates.length){ctx.fillStyle=tint;ctx.fillRect(M,73,tableW,dates.length*18+9);ctx.fillStyle=muted;font(ctx,12,true);text('使用日',M+10,80,66);ctx.fillStyle=ink;font(ctx,14,true);dates.forEach((v,i)=>text(v,M+78,78+i*18,tableW-90))}
+ ctx.fillStyle='#dcebe4';ctx.fillRect(M,head,tableW,TH);ctx.textBaseline='middle';ctx.lineWidth=.65;
+ let x=M;for(let k=0;k<widths.length;k++){const w=widths[k];cellFont(ctx,labels[k],w-6,12,true);ctx.fillStyle=ink;ctx.textAlign=k===8?'left':'center';text(labels[k],k===8?x+6:x+w/2,head+TH/2,w-6);if(k)rule(x,head+5,x,head+TH-5,'#c5d7cd');x+=w}
+ rule(M,head+TH,W-M,head+TH,'#acc5b8');
+ for(const row of page){x=M;ctx.fillStyle=row.index%2?'#f7faf8':'#fff';ctx.fillRect(M,row.y,tableW,row.height);
+  for(let k=0;k<widths.length;k++){const w=widths[k],pad=k===3||k===8?6:4,max=w-pad*2,value=row.cells[k],center=[0,4,5].includes(k),right=k===6;
+   if(k)rule(x,row.y,x,row.y+row.height,'#e3ebe6');ctx.save();ctx.beginPath();ctx.rect(x+1,row.y+1,w-2,row.height-2);ctx.clip();cellFont(ctx,value,max,Math.min(k===7?10.5:12,row.height-3),k===3||k===6);ctx.fillStyle=k===7?'#45685c':k===0?muted:ink;ctx.textAlign=center?'center':right?'right':'left';text(value,center?x+w/2:right?x+w-pad:x+pad,row.y+row.height/2,max);ctx.restore();x+=w
+  }
+  rule(M,row.y+row.height,W-M,row.y+row.height)
+ }
+ ctx.textBaseline='top';ctx.textAlign='left';font(ctx,10.5);ctx.fillStyle=muted;rule(M,752,W-M,752);text(fit(ctx,unknown||'※ 未入力の空行は出力していません。',tableW-110),M,761,tableW-110);ctx.textAlign='right';text(pageNo+' / '+pageCount,W-M,761,100);ctx.textAlign='left';
 }
 function toBlob(canvas,type,quality){return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('画像の生成に失敗しました')),type,quality))}
 function pdf(jpegs,portrait=false,imageW=null,imageH=null){const encoder=new TextEncoder(),parts=[],offsets=[0];let pos=0;const add=v=>{const a=typeof v==='string'?encoder.encode(v):v;parts.push(a);pos+=a.byteLength};const object=(n,body)=>{offsets[n]=pos;add(n+' 0 obj\n');add(body);add('\nendobj\n')};add('%PDF-1.4\n%');add(new Uint8Array([226,227,207,211,10]));object(1,'<< /Type /Catalog /Pages 2 0 R >>');object(2,'<< /Type /Pages /Count '+jpegs.length+' /Kids ['+jpegs.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] >>');const w=portrait?595.275591:841.889764,h=portrait?841.889764:595.275591,iw=imageW??(portrait?PH:PW),ih=imageH??(portrait?PW:PH);
