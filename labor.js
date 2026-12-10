@@ -63,22 +63,23 @@ function plan(ctx,data){
   const groups=s.days.map(d=>({date:String(d.date||'').slice(5).replace('-','/'),rows:d.rows.map((r,i)=>({kind:'row',date:i?'':String(d.date||'').slice(5).replace('-','/'),text:rateLabel(r.rate),time:!isCheck(r.rate)&&(r.rate.mode==='hour'||r.rate.mode==='fixed')&&r.start&&r.end?r.start+'〜'+r.end:'—',sum:calcRow(s,r)===null?'未確定':yen(calcRow(s,r))}))})).filter(g=>g.rows.length);
   const tail=[{kind:'sub',net:yen(t.subtotal),gross:yen(t.gross),days:t.days.toFixed(2)+'d'}];
   if(si===data.staff.length-1)tail.push({kind:'note',text:PDF_NOTE});
-  const size=1+groups.reduce((n,g)=>n+g.rows.length,0)+tail.length;
-  if(size<=PDF_CAP){if(size>room())next();add([head,...groups.flatMap(g=>g.rows),...tail]);continue}
+  const columns={kind:'columns'};
+  const size=2+groups.reduce((n,g)=>n+g.rows.length,0)+tail.length;
+  if(size<=PDF_CAP){if(size>room())next();add([head,columns,...groups.flatMap(g=>g.rows),...tail]);continue}
   // Large assistant: split at a shooting-day boundary if possible. Repeat identity, date, and keep final totals with final details.
-  if(current().length)next();add([head]);
+  if(current().length)next();add([head,columns]);
   for(let gi=0;gi<groups.length;gi++){
    const g=groups[gi], last=gi===groups.length-1, reserve=last?tail.length:0;let offset=0;
-   if(g.rows.length+reserve<=PDF_CAP-1&&g.rows.length+reserve>room()&&current().length>1){next();add([continued])}
+   if(g.rows.length+reserve<=PDF_CAP-2&&g.rows.length+reserve>room()&&current().length>2){next();add([continued,columns])}
    while(offset<g.rows.length){
     let remaining=g.rows.length-offset;
     if(remaining+reserve<=room()){const part=g.rows.slice(offset);if(offset)part[0]={...part[0],date:g.date};add(part);offset=g.rows.length;break}
-    if(room()===0||(last&&remaining<=1)){next();add([continued]);continue}
+    if(room()===0||(last&&remaining<=1)){next();add([continued,columns]);continue}
     let take=Math.min(room(),remaining-(last?1:0));
     if(last&&remaining>=4&&remaining-take<3)take=remaining-3;
-    if(take<=0){next();add([continued]);continue}
+    if(take<=0){next();add([continued,columns]);continue}
     const part=g.rows.slice(offset,offset+take);if(offset)part[0]={...part[0],date:g.date};add(part);offset+=take;
-    if(offset<g.rows.length){next();add([continued])}
+    if(offset<g.rows.length){next();add([continued,columns])}
    }
   }
   add(tail);
@@ -92,6 +93,8 @@ function draw(canvas,p,index,data,scale=1){
  for(const l of p.pages[index]){
   if(l.kind==='staff'){
    c.fillStyle='#dce9e2';c.fillRect(42,y-18,710,25);c.fillStyle='#18362e';c.font='bold 15px sans-serif';c.textAlign='left';fit(l.role+(l.continued?'（続）':''),50,y,115);fit(l.count,180,y,48);fit(l.name,245,y,355);c.textAlign='right';fit(l.base,743,y,125);c.textAlign='left';
+  }else if(l.kind==='columns'){
+   c.fillStyle='#f4f7f5';c.fillRect(42,y-18,710,25);c.fillStyle='#42584d';c.font='bold 12px sans-serif';c.textAlign='left';fit('日付',49,y,65);fit('料金区分',120,y,320);fit('時間',450,y,145);c.textAlign='right';fit('小計',747,y,120);c.textAlign='left';c.strokeStyle='#dce5df';c.beginPath();c.moveTo(42,y+8);c.lineTo(752,y+8);c.stroke();
   }else if(l.kind==='sub'){
    c.fillStyle='#eef4f0';c.fillRect(42,y-18,710,25);c.fillStyle='#18362e';c.font='bold 14px sans-serif';c.textAlign='right';fit('税抜 '+l.net,345,y,230);fit('税込 '+l.gross,545,y,190);fit('稼働時間 '+l.days,743,y,190);c.textAlign='left';
   }else if(l.kind==='note'){
