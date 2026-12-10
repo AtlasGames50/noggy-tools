@@ -65,12 +65,12 @@ function header(){if(kind==='labor')t('役職：'+roleName(x),394,y+5,8,false,'r
 y+=9;rect(26,y,368,14,'#e3e5e7');head.forEach((r,i)=>t(r[0],r[1],y+10,7.8,true,r[2]));y+=14}
 need(48);header();for(const [i,r] of rows.entries()){if(need(i===rows.length-1?30:15))header();
 r.forEach((cell,j)=>{const h=head[j];fitText(cell,h[1],y+11,h[3],7.8,false,h[2])});line(26,y+15,394,y+15);y+=15}
-t('小計',311,y+11,7.8,false,'right');t(yen(sum),386,y+11,8,true,'right');y+=20}
-const common=[['内容',33,'left',205],['単価',252,'right',64],['日数',311,'right',48],['金額',386,'right',70]];
+t('小計',311,y+11,7.8,false,'right');fitText(yen(sum),326,y+11,60,8,true,'left');y+=20}
+const common=[['内容',33,'left',160],['単価',200,'left',60],['日数',311,'right',48],['金額',326,'left',60]];
 const moneyRow=r=>[num(r.unit).toLocaleString('ja-JP'),String(r.days??''),r.amount.toLocaleString('ja-JP')];
 section('',common,c.labor.map(r=>['撮影助手費',...moneyRow(r)]),c.l,'labor');
-section('機材費',[['機材名',33,'left',205],...common.slice(1)],c.equipment.map(r=>[r.name,...moneyRow(r)]),c.e,'equipment');
-section('立替金明細',[['日付',33,'left',89],['内容',130,'left',184],['金額（税抜）',386,'right',74]],c.expenses.map(r=>[date(r.date),r.name+(c.rates.length===2&&r.tax==='8'?' ※':''),r.amount.toLocaleString('ja-JP')]),c.expense,'expenses');
+section('機材費',[['機材名',33,'left',160],...common.slice(1)],c.equipment.map(r=>[r.name,...moneyRow(r)]),c.e,'equipment');
+section('立替金明細',[['日付',33,'left',89],['内容',130,'left',184],['金額（税抜）',326,'left',60]],c.expenses.map(r=>[date(r.date),r.name+(c.rates.length===2&&r.tax==='8'?' ※':''),r.amount.toLocaleString('ja-JP')]),c.expense,'expenses');
 if(c.rates.length===2){need(12);t('※ 軽減税率対象',33,y-5,6.5)}
 const summary=[['合計',c.base],['消費税（10%）',c.tax]];if(c.expenses.length)summary.push(['立替金合計',c.expense],[taxLabel(c),c.expenseTax]);
 need(12*summary.length+62);line(26,y,394,y,'#444',.9);y+=12;
