@@ -53,8 +53,55 @@ function masterEvent(e){const el=e.target,k=el.dataset.field,ri=el.closest('[dat
 function saveHistory(){if(!state.draft.staff.length||totals(state.draft).invalid){alert('助手と未確定の入力を確認してください。');return}const snapshot={...copy(state.draft),savedAt:new Date().toISOString()};const i=state.history.findIndex(h=>h.id===snapshot.id);if(i<0)state.history.unshift(snapshot);else state.history[i]=snapshot;if(persist())$('laborNotice').textContent='履歴に保存しました。'}
 function openHistory(){$('laborHistoryRows').innerHTML=state.history.map(h=>'<div class="laborHistoryRow"><button class="quiet" data-load="'+esc(h.id)+'">'+esc(h.project||'案件名未入力')+'　'+yen(totals(h).gross)+'<br><small>'+esc(h.savedAt.slice(0,10))+'</small></button><button class="quiet laborDelete" data-remove="'+esc(h.id)+'">×</button></div>').join('')||'<p>履歴はありません。</p>';$('laborHistoryDialog').showModal()}
 function fresh(){if(state.draft.staff.length&&!confirm('新規見積もりに切り替えますか？ 未保存の入力は消えます。'))return;state.draft=blank();render();persist()}
-function plan(ctx,data){const lines=[];for(const s of data.staff){lines.push({kind:'staff',text:'撮影 '+s.role+'　'+s.count+'名　'+s.name+'　'+yen(+s.base)});for(const d of s.days){for(let i=0;i<d.rows.length;i++){const r=d.rows[i];lines.push({kind:'row',date:i?'':d.date.slice(5).replace('-','/'),text:rateLabel(r.rate),time:!isCheck(r.rate)&&(r.rate.mode==='hour'||r.rate.mode==='fixed')?((r.start&&r.end)?r.start+'〜'+r.end:'—'):'—',sum:calcRow(s,r)===null?'未確定':yen(calcRow(s,r))})}}const t=calcStaff(s);lines.push({kind:'sub',text:'換算 '+t.days.toFixed(2)+'d　税抜 '+yen(t.subtotal)+'　税込 '+yen(t.gross)})}const pages=[];for(let i=0;i<Math.max(1,lines.length);i+=24)pages.push(lines.slice(i,i+24));return {pages}}
-function draw(canvas,p,index,data,scale=1){const W=794,H=1122;canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale);const c=canvas.getContext('2d');c.scale(scale,scale);c.fillStyle='#fff';c.fillRect(0,0,W,H);c.fillStyle='#18362e';c.font='bold 28px sans-serif';c.textAlign='center';c.fillText('人件費見積書',W/2,65);c.textAlign='left';c.font='15px sans-serif';const fit=(t,x,y,max)=>c.fillText(String(t),x,y,max);fit('作品名：'+data.project,42,105,710);fit('制作会社：'+data.company,42,130,710);const dates=[...new Set(data.staff.flatMap(s=>s.days.map(d=>d.date)).filter(Boolean))].sort();fit('稼働日：'+dates.join('、'),42,155,710);const t=totals(data);c.fillStyle='#e7f0eb';c.fillRect(42,174,710,56);c.fillStyle='#18362e';c.font='bold 21px sans-serif';fit('お見積金額（税込）　'+yen(t.gross),56,210,680);let y=260;c.font='13px sans-serif';for(const l of p.pages[index]){if(l.kind==='staff'){c.fillStyle='#dce9e2';c.fillRect(42,y-18,710,26);c.fillStyle='#18362e';c.font='bold 15px sans-serif';fit(l.text,50,y,695)}else if(l.kind==='sub'){c.fillStyle='#18362e';c.font='bold 14px sans-serif';c.textAlign='right';fit(l.text,748,y,700);c.textAlign='left'}else{c.fillStyle='#26352f';c.font='13px sans-serif';fit(l.date,49,y,65);fit(l.text,120,y,320);fit(l.time,450,y,145);c.textAlign='right';fit(l.sum,747,y,120);c.textAlign='left';c.strokeStyle='#dce5df';c.beginPath();c.moveTo(42,y+8);c.lineTo(752,y+8);c.stroke()}y+=28}c.fillStyle='#18362e';c.font='bold 16px sans-serif';fit('税抜 '+yen(t.net)+'　消費税 '+yen(t.tax)+'　税込 '+yen(t.gross),42,985,710);c.font='12px sans-serif';fit('※計算の際生じる端数は小数第3位を四捨五入致します。',42,1020,710);c.textAlign='right';c.fillText((index+1)+' / '+p.pages.length,752,1080)}
+// Shared PDF/image/preview pagination. Keep a complete assistant together whenever possible.
+const PDF_CAP=32, PDF_NOTE='※計算の際に生じる端数は小数点第3位を四捨五入いたします。';
+function pdfNames(s){const name=String(s.name||'').trim();if(+s.count<=1)return name;return name.replace(/\s*[,、，／/・;；]\s*/g,'　／　').replace(/(?<![／　])[ \t　]+(?![／　])/g,'　　')}
+function plan(ctx,data){
+ const pages=[[]], current=()=>pages[pages.length-1], room=()=>PDF_CAP-current().length, next=()=>{if(current().length)pages.push([])}, add=lines=>current().push(...lines);
+ for(let si=0;si<data.staff.length;si++){
+  const s=data.staff[si], t=calcStaff(s), head={kind:'staff',role:'撮影 '+s.role,count:s.count+'名',name:pdfNames(s),base:yen(+s.base)}, continued={...head,continued:true};
+  const groups=s.days.map(d=>({date:String(d.date||'').slice(5).replace('-','/'),rows:d.rows.map((r,i)=>({kind:'row',date:i?'':String(d.date||'').slice(5).replace('-','/'),text:rateLabel(r.rate),time:!isCheck(r.rate)&&(r.rate.mode==='hour'||r.rate.mode==='fixed')&&r.start&&r.end?r.start+'〜'+r.end:'—',sum:calcRow(s,r)===null?'未確定':yen(calcRow(s,r))}))})).filter(g=>g.rows.length);
+  const tail=[{kind:'sub',net:yen(t.subtotal),gross:yen(t.gross),days:t.days.toFixed(2)+'d'}];
+  if(si===data.staff.length-1)tail.push({kind:'note',text:PDF_NOTE});
+  const size=1+groups.reduce((n,g)=>n+g.rows.length,0)+tail.length;
+  if(size<=PDF_CAP){if(size>room())next();add([head,...groups.flatMap(g=>g.rows),...tail]);continue}
+  // Large assistant: split at a shooting-day boundary if possible. Repeat identity, date, and keep final totals with final details.
+  if(current().length)next();add([head]);
+  for(let gi=0;gi<groups.length;gi++){
+   const g=groups[gi], last=gi===groups.length-1, reserve=last?tail.length:0;let offset=0;
+   if(g.rows.length+reserve<=PDF_CAP-1&&g.rows.length+reserve>room()&&current().length>1){next();add([continued])}
+   while(offset<g.rows.length){
+    let remaining=g.rows.length-offset;
+    if(remaining+reserve<=room()){const part=g.rows.slice(offset);if(offset)part[0]={...part[0],date:g.date};add(part);offset=g.rows.length;break}
+    if(room()===0||(last&&remaining<=1)){next();add([continued]);continue}
+    let take=Math.min(room(),remaining-(last?1:0));
+    if(take<=0){next();add([continued]);continue}
+    const part=g.rows.slice(offset,offset+take);if(offset)part[0]={...part[0],date:g.date};add(part);offset+=take;
+    if(offset<g.rows.length){next();add([continued])}
+   }
+  }
+  add(tail);
+ }
+ return {pages};
+}
+function draw(canvas,p,index,data,scale=1){
+ const W=794,H=1122;canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale);const c=canvas.getContext('2d');c.scale(scale,scale);c.fillStyle='#fff';c.fillRect(0,0,W,H);c.fillStyle='#18362e';c.font='bold 28px sans-serif';c.textAlign='center';c.fillText('人件費見積書',W/2,65);c.textAlign='left';c.font='15px sans-serif';const fit=(t,x,y,max)=>c.fillText(String(t),x,y,max);
+ fit('作品名：'+data.project,42,105,710);fit('制作会社：'+data.company,42,130,710);const dates=[...new Set(data.staff.flatMap(s=>s.days.map(d=>d.date)).filter(Boolean))].sort();fit('稼働日：'+dates.join('、'),42,155,710);
+ let y=193;
+ for(const l of p.pages[index]){
+  if(l.kind==='staff'){
+   c.fillStyle='#dce9e2';c.fillRect(42,y-18,710,25);c.fillStyle='#18362e';c.font='bold 15px sans-serif';c.textAlign='left';fit(l.role+(l.continued?'（続）':''),50,y,115);fit(l.count,180,y,48);fit(l.name,245,y,355);c.textAlign='right';fit(l.base,743,y,125);c.textAlign='left';
+  }else if(l.kind==='sub'){
+   c.fillStyle='#eef4f0';c.fillRect(42,y-18,710,25);c.fillStyle='#18362e';c.font='bold 14px sans-serif';c.textAlign='right';fit('税抜 '+l.net,345,y,230);fit('税込 '+l.gross,545,y,190);fit('稼働時間 '+l.days,743,y,190);c.textAlign='left';
+  }else if(l.kind==='note'){
+   c.fillStyle='#42584d';c.font='12px sans-serif';fit(l.text,42,y,710);
+  }else{
+   c.fillStyle='#26352f';c.font='13px sans-serif';fit(l.date,49,y,65);fit(l.text,120,y,320);fit(l.time,450,y,145);c.textAlign='right';fit(l.sum,747,y,120);c.textAlign='left';c.strokeStyle='#dce5df';c.beginPath();c.moveTo(42,y+8);c.lineTo(752,y+8);c.stroke();
+  }
+  y+=27;
+ }
+ c.fillStyle='#66796f';c.font='12px sans-serif';c.textAlign='right';c.fillText((index+1)+' / '+p.pages.length,752,1090);
+}
 function exportFile(kind){if(!state.draft.staff.length||totals(state.draft).invalid){alert('助手と未確定の入力を確認してください。');return}window.NoggyExport.openLabor(kind,copy(state.draft))}
 let timeSession=null;
 function openTime(button){const {s,d,r}=locate(button);if(!s||!d||!r)return;const k=button.dataset.time,obj=r,v=obj[k]||'';timeSession={s,d,r,k,obj,digits:v.replace(':',''),replace:true};$('laborTimeTitle').textContent=k==='start'?'開始時刻':'終了時刻';refreshTime();$('laborTimeDialog').showModal()}
