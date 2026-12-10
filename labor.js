@@ -54,9 +54,10 @@ function saveHistory(){if(!state.draft.staff.length||totals(state.draft).invalid
 function openHistory(){$('laborHistoryRows').innerHTML=state.history.map(h=>'<div class="laborHistoryRow"><button class="quiet" data-load="'+esc(h.id)+'">'+esc(h.project||'案件名未入力')+'　'+yen(totals(h).gross)+'<br><small>'+esc(h.savedAt.slice(0,10))+'</small></button><button class="quiet laborDelete" data-remove="'+esc(h.id)+'">×</button></div>').join('')||'<p>履歴はありません。</p>';$('laborHistoryDialog').showModal()}
 function fresh(){if(state.draft.staff.length&&!confirm('新規見積もりに切り替えますか？ 未保存の入力は消えます。'))return;state.draft=blank();render();persist()}
 // Shared PDF/image/preview pagination. Keep a complete assistant together whenever possible.
-const PDF_CAP=32, PDF_NOTE='※計算の際に生じる端数は小数点第3位を四捨五入いたします。';
+const PDF_NOTE='※計算の際に生じる端数は小数点第3位を四捨五入いたします。';
 function pdfNames(s){const name=String(s.name||'').trim();if(+s.count<=1)return name;return /[,、，／/;；]/.test(name)?name.split(/\s*[,、，／/;；]\s*/).filter(Boolean).join('　／　'):name.replace(/[\s　]+/g,'　　')}
 function plan(ctx,data){
+ const ranges=data.staff.flatMap(s=>s.days.map(d=>({start:d.date})));if(ctx)ctx.font='15px sans-serif';const dateLines=ctx?.measureText?NoggyDates.measuredLines(ranges,ctx,635):NoggyDates.lines(ranges,65);const extra=Math.max(0,dateLines.length-1)*19,PDF_CAP=Math.min(32,Math.floor((1057-193-extra)/27)+1);if(PDF_CAP<6)throw Error('稼働日が多すぎて帳票に収まりません。');
  const pages=[[]], current=()=>pages[pages.length-1], room=()=>PDF_CAP-current().length, next=()=>{if(current().length)pages.push([])}, add=lines=>current().push(...lines);
  for(let si=0;si<data.staff.length;si++){
   const s=data.staff[si], t=calcStaff(s), head={kind:'staff',role:'撮影 '+s.role,count:s.count+'名',name:pdfNames(s),base:yen(+s.base)}, continued={...head,continued:true};
@@ -84,12 +85,12 @@ function plan(ctx,data){
   }
   add(tail);
  }
- return {pages};
+ return {pages,dateLines,extra};
 }
 function draw(canvas,p,index,data,scale=1){
  const W=794,H=1122;canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale);const c=canvas.getContext('2d');c.scale(scale,scale);c.fillStyle='#fff';c.fillRect(0,0,W,H);c.fillStyle='#18362e';c.font='bold 28px sans-serif';c.textAlign='center';c.fillText('人件費見積書',W/2,65);c.textAlign='left';c.font='15px sans-serif';const fit=(t,x,y,max)=>c.fillText(String(t),x,y,max);
- fit('作品名：'+data.project,42,105,710);fit('制作会社：'+data.company,42,130,710);const dates=[...new Set(data.staff.flatMap(s=>s.days.map(d=>d.date)).filter(Boolean))].sort();fit('稼働日：'+dates.join('、'),42,155,710);
- let y=193;
+ fit('作品名：'+data.project,42,105,710);fit('制作会社：'+data.company,42,130,710);fit('稼働日：',42,155,70);(p.dateLines||[]).forEach((v,i)=>fit(v,117,155+i*19,635));
+ let y=193+(p.extra||0);
  for(const l of p.pages[index]){
   if(l.kind==='staff'){
    c.fillStyle='#dce9e2';c.fillRect(42,y-18,710,25);c.fillStyle='#18362e';c.font='bold 15px sans-serif';c.textAlign='left';fit(l.role+(l.continued?'（続）':''),50,y,115);fit(l.count,180,y,48);fit(l.name,245,y,355);c.textAlign='right';fit(l.base,743,y,125);c.textAlign='left';
