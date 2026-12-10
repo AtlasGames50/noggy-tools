@@ -251,3 +251,6 @@ header .reloadApp{width:36px;height:36px;flex:0 0 36px;border:1px solid #c5d9d0;
 .laborTimeActions button{min-height:42px;font-size:14px}
 @media(min-width:680px){#labor .laborFields{grid-template-columns:repeat(3,minmax(0,1fr))}#labor .laborLine{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:center}#labor .laborRateHead{grid-template-columns:minmax(0,1fr) 32px}#laborContent{padding:12px 16px 100px}}
 @media(max-width:350px){#labor .laborDayHead:first-child{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 26px}#labor .laborTimes{grid-template-columns:minmax(0,1fr) 10px minmax(0,1fr) minmax(56px,.85fr);gap:3px}#labor .laborRateHead{grid-template-columns:minmax(0,1fr) 26px}#labor .laborDayHead .laborDelete,#labor .laborRateHead .laborDelete{width:26px}#labor .laborTime{font-size:12px}}
+
+/* Manual labor detail entry */
+#labor .laborDay .laborButtons{grid-template-columns:minmax(0,1fr)}
