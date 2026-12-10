@@ -263,3 +263,6 @@ header .reloadApp{width:36px;height:36px;flex:0 0 36px;border:1px solid #c5d9d0;
 
 /* Shared compact date ranges; wrap only between date ranges. */
 .ngDateSummary{line-height:1.65;display:flex;flex-wrap:wrap;column-gap:3px;row-gap:0;font-variant-numeric:tabular-nums}.ngDateToken{white-space:nowrap;max-width:100%}#orderShootRanges{margin:0 10px 10px}#orderShootRanges .ngDateRows{max-width:600px}
+
+/* Visually distinguish date ranges while keeping compact year notation. */
+.ngDateSummary{background:#edf3ef;border:1px solid #dce7df;border-radius:7px;padding:7px 9px;gap:5px 8px;font-size:13px;font-weight:600;line-height:1.45;align-items:center}.ngDateToken{display:inline-block;white-space:nowrap;letter-spacing:.015em}.ngDateSummary:empty{display:none}
