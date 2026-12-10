@@ -57,7 +57,7 @@ t('下記の通り、ご請求申し上げます。',26,158,8);
 rect(26,170,368,34,'#f0f1f2');t('ご請求金額',38,191,10,true);fitText(yen(c.total),350,192,220,23,true,'right');t('（税込）',384,191,8,false,'right');
 const hasProjectNo=String(x.projectNo??'').trim()!=='';let detailY=220;
 for(const r of [['案件名',x.project],...(hasProjectNo?[['案件番号',x.projectNo]]:[])]){t(r[0],27,detailY,8,true);fitText(r[1],98,detailY,296,8);line(26,detailY+5,394,detailY+5);detailY+=14}
-const shootLines=NoggyDates.lines(invoiceDates(x));if(!shootLines.length)shootLines.push('');
+if(ctx)ctx.font='8px sans-serif';const shootLines=ctx?.measureText?NoggyDates.measuredLines(invoiceDates(x),ctx,296):NoggyDates.lines(invoiceDates(x));if(!shootLines.length)shootLines.push('');
 for(let i=0;i<shootLines.length;i++){if(detailY>550){newPage();detailY=y}if(i===0||detailY===65)t(i===0?'撮影日':'撮影日（続き）',27,detailY,8,true);fitText(shootLines[i],98,detailY,296,8);detailY+=12}
 line(26,detailY-7,394,detailY-7);y=detailY+17;
 function section(title,head,rows,sum,kind){if(!rows.length)return;
