@@ -1,9 +1,9 @@
 'use strict';
-const CACHE='noggy-tools-order-v80',SHELL=['./','./index.html','./app.js?v=80','./expense.js?v=80','./labor.js?v=80','./invoice.js?v=80','./export.js?v=80','./equipment-list.js?v=80','./date-ranges.js?v=80','./list-print.js?v=80','./style.css?v=80','./manifest.webmanifest?v=80','./noggy-tools-icon.svg?v=80','./noggy-tools-icon.svg','./noggy-tools-icon-180.png','./noggy-tools-icon-192.png','./noggy-tools-icon-512.png',"./preview.js?v=80","./tools-keyboard.js?v=80","./flick-keyboard.js?v=80","./joyo-dictionary.js?v=80","./names-surnames.js?v=80","./names-given-a.js?v=80","./names-given-b.js?v=80","./mozc-dictionary-LICENSE.txt","./mozc-dict-00.js","./mozc-dict-01.js","./mozc-dict-02.js","./mozc-dict-03.js","./mozc-dict-04.js","./mozc-dict-05.js","./mozc-dict-06.js","./mozc-dict-07.js","./mozc-dict-08.js","./mozc-dict-09.js"];
-// The large, unversioned Mozc dictionary is unchanged from v79. Reuse those offline files when present.
+const CACHE='noggy-tools-order-v81',SHELL=['./','./index.html','./app.js?v=81','./expense.js?v=81','./labor.js?v=81','./invoice.js?v=81','./export.js?v=81','./equipment-list.js?v=81','./date-ranges.js?v=81','./list-print.js?v=81','./style.css?v=81','./manifest.webmanifest?v=81','./noggy-tools-icon.svg?v=81','./noggy-tools-icon.svg','./noggy-tools-icon-180.png','./noggy-tools-icon-192.png','./noggy-tools-icon-512.png',"./preview.js?v=81","./tools-keyboard.js?v=81","./flick-keyboard.js?v=81","./joyo-dictionary.js?v=81","./names-surnames.js?v=81","./names-given-a.js?v=81","./names-given-b.js?v=81","./mozc-dictionary-LICENSE.txt","./mozc-dict-00.js","./mozc-dict-01.js","./mozc-dict-02.js","./mozc-dict-03.js","./mozc-dict-04.js","./mozc-dict-05.js","./mozc-dict-06.js","./mozc-dict-07.js","./mozc-dict-08.js","./mozc-dict-09.js"];
+// The large, unversioned Mozc dictionary is unchanged from v80. Reuse those offline files when present.
 const DICT_FILES=SHELL.filter(p=>/\/mozc-dict-\d\d\.js$/.test(p));
 async function installShell(){
- const c=await caches.open(CACHE),previous=(await caches.keys()).includes('noggy-tools-order-v79')?await caches.open('noggy-tools-order-v79'):null;
+ const c=await caches.open(CACHE),previous=(await caches.keys()).includes('noggy-tools-order-v80')?await caches.open('noggy-tools-order-v80'):null;
  const core=SHELL.filter(p=>!DICT_FILES.includes(p));
  await Promise.all([
   c.addAll(core.map(p=>new Request(p,{cache:'reload'}))),
