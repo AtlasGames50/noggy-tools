@@ -26,12 +26,15 @@ async function reloadApplication(){
  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
  reloading=true;net();const app=$('app'),btn=$('reloadApp');app.inert=true;btn.classList.add('refreshing');
  try{
-   if(hydrated){await saveQueue;await NoggyList.flush();await put('draft',draftSnapshot());await NoggyList.saveNow()}
-   if(navigator.onLine&&'serviceWorker' in navigator){try{const reg=await navigator.serviceWorker.getRegistration();if(reg)await Promise.race([reg.update(),new Promise(resolve=>setTimeout(resolve,2500))])}catch{}}
+   if(hydrated){await Promise.all([saveQueue,NoggyList.flush()]);await Promise.all([put('draft',draftSnapshot()),NoggyList.saveNow()])}
    try{sessionStorage.setItem('noggy-tools-reload-view',JSON.stringify({tab:document.querySelector('nav button.active')?.dataset.tab||'0',list:NoggyList.active()}))}catch{}
-   window.location.reload();
+   // Do not wait for service-worker installation or dictionary caching before navigation.
+   if(navigator.onLine){const url=new URL(window.location.href);url.searchParams.set('_refresh',String(Date.now()));window.location.replace(url.href)}
+   else window.location.reload();
  }catch(e){app.inert=false;reloading=false;btn.classList.remove('refreshing');net();alert('入力データを保存できなかったため更新を中止しました。データは画面に残っています。'+(e?.message?'\n'+e.message:''))}
 }
+// Remove the one-shot cache-busting parameter without another navigation.
+try{const url=new URL(window.location.href);if(url.searchParams.has('_refresh')){url.searchParams.delete('_refresh');history.replaceState(history.state,'',url.href)}}catch{}
 function restoreReloadView(){try{const raw=sessionStorage.getItem('noggy-tools-reload-view');sessionStorage.removeItem('noggy-tools-reload-view');if(!raw)return;const v=JSON.parse(raw);const tab=String(v.tab);if(['0','1','2','3'].includes(tab))document.querySelector('nav button[data-tab="'+tab+'"]')?.click();if(tab==='0'&&v.list)$('listTab').click()}catch{}}
 
 function buildIndex(s){catalog=[];companyMap=new Map();for(const part of s.parts){for(const raw of part.rows){const [company,category,name,price,url]=raw;const id=catalog.length,d={id,company:String(company),category:String(category),name:String(name),price,url:String(url??''),key:norm(company+' '+category+' '+name)};catalog.push(d);if(!companyMap.has(d.company))companyMap.set(d.company,new Map());const categories=companyMap.get(d.company);if(!categories.has(d.category))categories.set(d.category,[]);categories.get(d.category).push(d)}}$('dbinfo').textContent=companyMap.size+'社 · '+catalog.length.toLocaleString('ja-JP')+'件';net()}
