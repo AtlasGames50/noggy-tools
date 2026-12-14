@@ -1,7 +1,7 @@
 'use strict';
 /* Shared raster layout: 297 x 210 mm, 300 dpi; no external libraries or network. */
 const NoggyExport=(()=>{
-const W=1122,H=794,PW=3508,PH=2480,M=31,HEAD=95,TH=28,BOTTOM=743,ROWS_PER_PAGE=30,ROW_H=(BOTTOM-HEAD-TH)/ROWS_PER_PAGE;
+const W=1122,H=794,PW=3508,PH=2480,M=31,HEAD=111,TH=28,BOTTOM=743,ROWS_PER_PAGE=30,ROW_H=(BOTTOM-HEAD-TH)/ROWS_PER_PAGE;
 const widths=[28,72,120,280,34,34,74,253,165], labels=['No.','会社名','カテゴリー','機材名','日数','数量','単価（円）','URL','MEMO'];
 const family='-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans CJK JP", sans-serif';
 const byId=id=>document.getElementById(id), str=v=>String(v??'');
@@ -15,7 +15,7 @@ function values(r,i){return [i+1,r.company,r.category,r.name,r.days,r.qty,price(
 // Fixed A4 grid: one record occupies exactly one row, including long strings.
 const singleLine=v=>str(v).replace(/\r\n|\r|\n/g,' ').replace(/\t/g,' ');
 function cellFont(ctx,text,max,base=12,bold=false){font(ctx,base,bold);const measured=ctx.measureText(text).width;let n=measured>max?Math.max(.1,Math.floor(base*max/measured*100)/100):base;font(ctx,n,bold);while(n>.1&&ctx.measureText(text).width>max){n=Math.max(.1,Math.floor((n-.05)*100)/100);font(ctx,n,bold)}return n}
-function plan(ctx,rows,shootRanges=[]){font(ctx,14,true);const dates=NoggyDates.displayLines(shootRanges,ctx,W-2*M-90),head=dates.length?106+Math.max(0,dates.length-1)*18:HEAD;if(head>350)throw Error('撮影日が多すぎて帳票に収まりません。');const rowH=(BOTTOM-head-TH)/ROWS_PER_PAGE;const makePage=()=>Object.assign([],{head,dates});const pages=[makePage()];for(let i=0;i<rows.length;i++){if(i&&i%ROWS_PER_PAGE===0)pages.push(makePage());pages.at(-1).push({index:i,y:head+TH+(i%ROWS_PER_PAGE)*rowH,height:rowH,cells:values(rows[i],i).map(singleLine)})}return pages}
+function plan(ctx,rows,shootRanges=[]){font(ctx,14,true);const dates=NoggyDates.displayLines(shootRanges,ctx,W-2*M-90),head=dates.length?138+Math.max(0,dates.length-1)*18:HEAD;if(head>350)throw Error('撮影日が多すぎて帳票に収まりません。');const rowH=(BOTTOM-head-TH)/ROWS_PER_PAGE;const makePage=()=>Object.assign([],{head,dates});const pages=[makePage()];for(let i=0;i<rows.length;i++){if(i&&i%ROWS_PER_PAGE===0)pages.push(makePage());pages.at(-1).push({index:i,y:head+TH+(i%ROWS_PER_PAGE)*rowH,height:rowH,cells:values(rows[i],i).map(singleLine)})}return pages}
 function draw(canvas,page,pageNo,pageCount,project,total,unknown,count,scale=1){
  canvas.width=Math.round(PW*scale);canvas.height=Math.round(PH*scale);const ctx=canvas.getContext('2d',{alpha:false});ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
  const ink='#202020',muted='#555555',line='#d6d6d6',tint='#f0f0f0',tableW=W-2*M;
@@ -23,10 +23,10 @@ function draw(canvas,page,pageNo,pageCount,project,total,unknown,count,scale=1){
  const rule=(x1,y1,x2,y2,color=line)=>{ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()};
  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.textBaseline='top';ctx.textAlign='left';
  ctx.fillStyle='#555555';ctx.fillRect(M,22,5,28);ctx.fillStyle=ink;font(ctx,23,true);text('機材オーダーシート',M+15,20,690);
- ctx.fillStyle=muted;font(ctx,11,true);text('案件名',M,55,65);ctx.fillStyle=ink;font(ctx,14,true);text(project||'—',M+65,53,680);
+ ctx.fillStyle=muted;font(ctx,11,true);text('案件名',M,71,65);ctx.fillStyle=ink;font(ctx,14,true);text(project||'—',M+65,69,680);
  ctx.textAlign='right';
- ctx.fillStyle=ink;font(ctx,15,true);text('合計 '+total,W-M,52,260);ctx.textAlign='left';
- const head=page.head??HEAD,dates=page.dates||[];if(dates.length){ctx.fillStyle=tint;ctx.fillRect(M,73,tableW,dates.length*18+9);ctx.fillStyle=muted;font(ctx,12,true);text('使用日',M+10,80,66);ctx.fillStyle=ink;font(ctx,14,true);dates.forEach((v,i)=>text(v,M+78,78+i*18,tableW-90))}
+ ctx.fillStyle=ink;font(ctx,15,true);text('合計 '+total,W-M,68,260);ctx.textAlign='left';
+ const head=page.head??HEAD,dates=page.dates||[];if(dates.length){ctx.fillStyle=tint;ctx.fillRect(M,89,tableW,dates.length*18+9);ctx.fillStyle=muted;font(ctx,12,true);text('使用日',M+10,96,66);ctx.fillStyle=ink;font(ctx,14,true);dates.forEach((v,i)=>text(v,M+78,94+i*18,tableW-90))}
  ctx.fillStyle='#e2e2e2';ctx.fillRect(M,head,tableW,TH);ctx.textBaseline='middle';ctx.lineWidth=.65;
  let x=M;for(let k=0;k<widths.length;k++){const w=widths[k];cellFont(ctx,labels[k],w-6,12,true);ctx.fillStyle=ink;ctx.textAlign=k===8?'left':'center';text(labels[k],k===8?x+6:x+w/2,head+TH/2,w-6);if(k)rule(x,head+5,x,head+TH-5,'#c8c8c8');x+=w}
  rule(M,head+TH,W-M,head+TH,'#aaaaaa');
