@@ -51,11 +51,11 @@ fitText(x.company,26,87,210,13,true);fitText(x.contact?x.contact+' 様':x.compan
 line(26,109,230,109,'#555',.7);
 t(x.recipientZip?'〒'+x.recipientZip:'',26,121,7.5);fitText(x.recipientAddress,26,133,207,7.5);
 const q=x.issuer;
-line(251,82,394,82,'#555',.7);line(394,82,394,165,'#555',.7);line(394,165,251,165,'#555',.7);line(251,165,251,82,'#555',.7);
-[q.department,q.name,q.zip?'〒'+q.zip:'',q.address,'℡：'+formatPhone(q.tel),'Mail：'+selectedMail(x)].forEach((v,i)=>fitText(v,257,94+i*12,131,7.5));
+line(251,94,394,94,'#555',.7);line(394,94,394,165,'#555',.7);line(394,165,251,165,'#555',.7);line(251,165,251,94,'#555',.7);
+[q.name,q.zip?'〒'+q.zip:'',q.address,'℡：'+formatPhone(q.tel),'Mail：'+selectedMail(x)].forEach((v,i)=>fitText(v,257,106+i*12,131,7.5));
 t('下記の通り、ご請求申し上げます。',26,158,8);
-rect(26,170,368,34,'#f0f1f2');t('ご請求金額',38,191,10,true);fitText(yen(c.total),350,192,220,23,true,'right');t('（税込）',384,191,8,false,'right');
-const hasProjectNo=String(x.projectNo??'').trim()!=='';let detailY=220;
+rect(26,184,368,34,'#f0f1f2');t('ご請求金額',38,205,10,true);fitText(yen(c.total),350,206,220,23,true,'right');t('（税込）',384,205,8,false,'right');
+const hasProjectNo=String(x.projectNo??'').trim()!=='';let detailY=242;
 for(const r of [['案件名',x.project],...(hasProjectNo?[['案件番号',x.projectNo]]:[])]){t(r[0],27,detailY,8,true);fitText(r[1],98,detailY,296,8);line(26,detailY+5,394,detailY+5);detailY+=14}
 if(ctx)ctx.font='600 9px sans-serif';const shootLines=ctx?.measureText?NoggyDates.displayLines(invoiceDates(x),ctx,286):NoggyDates.lines(invoiceDates(x),48);if(!shootLines.length)shootLines.push('—');
 for(let i=0;i<shootLines.length;){if(detailY+20>550){newPage();detailY=y}const count=Math.min(shootLines.length-i,Math.max(1,Math.floor((550-detailY-8)/13)));const height=count*13+9;rect(26,detailY-9,368,height,'#f3f4f5');t(i===0?'撮影日':'撮影日（続き）',33,detailY+3,8,true);for(let j=0;j<count;j++)fitText(shootLines[i+j],98,detailY+3+j*13,286,9,true);detailY+=height;i+=count}
