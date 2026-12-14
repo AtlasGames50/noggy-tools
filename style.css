@@ -268,3 +268,36 @@ header .reloadApp{width:36px;height:36px;flex:0 0 36px;border:1px solid #c5d9d0;
 .ngDateSummary{background:#edf3ef;border:1px solid #dce7df;border-radius:7px;padding:7px 9px;gap:5px 8px;font-size:13px;font-weight:600;line-height:1.45;align-items:center}.ngDateToken{display:inline-block;white-space:nowrap;letter-spacing:.015em}.ngDateSummary:empty{display:none}
 
 #labor .laborPerPerson{margin-top:4px;background:#f4f7f5;font-size:12px;flex-wrap:wrap}#labor .laborPerPerson[hidden]{display:none!important}
+
+
+/* Accounting */
+#placeholder{overflow:hidden;min-height:0}
+.acctHead{padding:8px 12px 10px;background:white;border-bottom:1px solid var(--line);flex:none}
+.acctHeadActions{display:flex;gap:6px;align-items:center}
+.acctHeadActions select{font-size:13px}
+.acctTabs{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none}
+.acctTabs button{white-space:nowrap;flex:1;padding:10px 8px;font-size:12px;color:var(--muted);background:var(--bg);border:1px solid var(--line)}
+.acctTabs button[aria-selected=true]{color:#fff;background:var(--accent);border-color:var(--accent);font-weight:650}
+.acctBody{flex:1;min-height:0;overflow:auto;padding:12px 12px 96px}
+.acctMetrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.acctMetric{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.acctMetric strong{font-size:clamp(16px,4vw,24px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.acctListHead,.acctCardHead,.acctActions,.acctSummaryRow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.acctListHead{margin:12px 0}.acctCardHead h3{font-size:16px;margin:5px 0;overflow-wrap:anywhere}.acctCardHead>div{min-width:0}
+.acctCard{background:white;border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 10px;min-width:0}
+.acctStatus{font-size:11px;padding:4px 8px;border-radius:7px;background:#f3eee5;color:#805c28;flex:none}.acctDone{background:var(--pale);color:var(--accent)}
+.acctDetails{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}.acctDetails>div{display:flex;flex-direction:column;gap:3px;min-width:0}.acctDetails span{font-size:13px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.acctActions{justify-content:flex-end}.acctDelete{color:#a34a44}.acctNote,.acctEmpty{font-size:12px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+.acctSummaryRow{border-bottom:1px solid var(--line);padding:10px 0;font-size:13px}.acctSummaryRow:last-child{border-bottom:0}
+.acctMasterRow{display:grid;grid-template-columns:minmax(0,1fr) 65px 16px 35px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+.acctMasterAdd{display:flex;gap:6px;margin-top:10px}
+#placeholder input,#placeholder select,#acctDialog input,#acctDialog select{min-width:0;max-width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;background:white;color:var(--ink);min-height:36px}
+.acctMasterAdd input{flex:1;width:100%}.acctMasterRow input{width:100%}
+#acctDialog{width:min(94vw,650px);max-height:90dvh;padding:0;border:1px solid var(--line);border-radius:14px;color:var(--ink);background:white;overflow:hidden}
+#acctDialog[open]{display:flex;flex-direction:column}
+.acctDialogBody{overflow:auto;min-height:0;padding:12px}
+.acctFormFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.acctFormFields label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:12px}.acctFormFields input,.acctFormFields select{width:100%;font-size:16px}
+.acctDialogFoot{display:flex;justify-content:flex-end;gap:8px;padding:12px;border-top:1px solid var(--line)}
+#acctFormError{font-size:12px;color:#a34a44;margin:0}
+@media(min-width:680px){.acctMetrics{grid-template-columns:repeat(4,minmax(0,1fr))}.acctDetails{grid-template-columns:repeat(3,minmax(0,1fr))}.acctBody{padding-inline:16px}}
