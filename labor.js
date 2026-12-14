@@ -58,7 +58,7 @@ function fresh(){if(state.draft.staff.length&&!confirm('新規見積もりに切
 const PDF_NOTE='※計算の際に生じる端数は小数点第3位を四捨五入いたします。';
 function pdfNames(s){const name=String(s.name||'').trim();if(+s.count<=1)return name;return /[,、，／/;；]/.test(name)?name.split(/\s*[,、，／/;；]\s*/).filter(Boolean).join('　／　'):name.replace(/[\s　]+/g,'　　')}
 function plan(ctx,data){
- const ranges=data.staff.flatMap(s=>s.days.map(d=>({start:d.date})));if(ctx)ctx.font='600 16px sans-serif';const dateLines=ctx?.measureText?NoggyDates.displayLines(ranges,ctx,620):NoggyDates.lines(ranges,58);const firstY=157+Math.max(1,dateLines.length)*22,otherY=65,bottom=1057;
+ const ranges=data.staff.flatMap(s=>s.days.map(d=>({start:d.date})));if(ctx)ctx.font='600 16px sans-serif';const dateLines=ctx?.measureText?NoggyDates.displayLines(ranges,ctx,620):NoggyDates.lines(ranges,58);const firstY=195+Math.max(1,dateLines.length)*22,otherY=65,bottom=1057;
  function paginate(step){
  const pages=[[]], current=()=>pages[pages.length-1], cap=()=>Math.floor((bottom-(pages.length===1?firstY:otherY))/step)+1, fullCap=Math.floor((bottom-otherY)/step)+1, room=()=>cap()-current().length, next=()=>{if(current().length)pages.push([])}, add=lines=>current().push(...lines);
  if(cap()<6)return null;
@@ -69,7 +69,8 @@ function plan(ctx,data){
   if(si===data.staff.length-1)tail.push({kind:'note',text:PDF_NOTE});
   const columns={kind:'columns'};
   const size=2+groups.reduce((n,g)=>n+g.rows.length,0)+tail.length;
-  if(size<=room()){add([head,columns,...groups.flatMap(g=>g.rows),...tail]);continue}
+  const gap=current().length?1:0;
+  if(size+gap<=room()){if(gap)add([{kind:'gap'}]);add([head,columns,...groups.flatMap(g=>g.rows),...tail]);continue}
   if(size<=fullCap&&current().length){next();add([head,columns,...groups.flatMap(g=>g.rows),...tail]);continue}
   if(size<=fullCap&&pages.length===1&&!current().length&&size>cap()){ /* first page has less room; keep first page useful by splitting only if necessary */ }
   // Large assistant: split at a shooting-day boundary if possible. Repeat identity, date, and keep final totals with final details.
@@ -97,11 +98,12 @@ function plan(ctx,data){
 }
 function draw(canvas,p,index,data,scale=1){
  const W=794,H=1122;canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale);const c=canvas.getContext('2d');c.scale(scale,scale);c.fillStyle='#fff';c.fillRect(0,0,W,H);const ink='#202020',muted='#555555',line='#d6d6d6';c.fillStyle=ink;const fit=(t,x,y,max)=>c.fillText(String(t),x,y,max);
- if(index===0){c.fillStyle='#555555';c.fillRect(42,36,5,29);c.fillStyle=ink;c.font='bold 26px sans-serif';c.textAlign='left';fit('人件費見積書',58,61,690);c.font='bold 13px sans-serif';fit('作品名',51,100,68);c.font='16px sans-serif';fit(data.project||'—',128,100,615);const dates=p.dateLines||[],h=Math.max(1,dates.length)*22+13;c.fillStyle='#f0f0f0';c.fillRect(42,115,710,h);c.fillStyle='#444444';c.font='bold 13px sans-serif';fit('稼働日',51,134,68);c.fillStyle='#222222';c.font='600 16px sans-serif';(dates.length?dates:['—']).forEach((v,i)=>fit(v,128,134+i*22,615));}
- else{c.fillStyle=muted;c.font='bold 14px sans-serif';c.textAlign='left';fit('人件費見積書（続き）',42,30,710);}
+ if(index===0){c.fillStyle='#555555';c.fillRect(42,36,5,29);c.fillStyle=ink;c.font='bold 26px sans-serif';c.textAlign='left';fit('撮影部人件費見積書',58,61,690);c.font='bold 13px sans-serif';fit('作品名',51,118,68);c.font='16px sans-serif';fit(data.project||'—',128,118,615);const dates=p.dateLines||[],h=Math.max(1,dates.length)*22+13;c.fillStyle='#f0f0f0';c.fillRect(42,133,710,h);c.fillStyle='#444444';c.font='bold 13px sans-serif';fit('稼働日',51,152,68);c.fillStyle='#222222';c.font='600 16px sans-serif';(dates.length?dates:['—']).forEach((v,i)=>fit(v,128,152+i*22,615));}
+ else{c.fillStyle=muted;c.font='bold 14px sans-serif';c.textAlign='left';fit('撮影部人件費見積書（続き）',42,30,710);}
  const metric=p.metrics[index],step=metric.step;let y=metric.start;const fs=n=>Math.max(n===12?10:11,Math.round(n*step/27));let stripe=0;
  const band=(color)=>{c.fillStyle=color;c.fillRect(42,y-step*.67,710,step-1)};const rule=(color=line)=>{c.strokeStyle=color;c.lineWidth=.65;c.beginPath();c.moveTo(42,y+step*.29);c.lineTo(752,y+step*.29);c.stroke()};
  for(const l of p.pages[index]){
+  if(l.kind==='gap'){y+=step;continue}
   if(l.kind==='staff'){
    stripe=0;band('#e2e2e2');c.fillStyle='#555555';c.fillRect(42,y-step*.67,4,step-1);c.fillStyle=ink;c.font='bold '+fs(15)+'px sans-serif';c.textAlign='left';fit(l.role+(l.continued?'（続）':''),50,y,115);fit(l.count,180,y,48);fit(l.name,245,y,355);c.textAlign='right';fit(l.base,743,y,125);c.textAlign='left';
   }else if(l.kind==='columns'){
