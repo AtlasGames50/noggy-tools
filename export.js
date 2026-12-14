@@ -24,7 +24,7 @@ function draw(canvas,page,pageNo,pageCount,project,total,unknown,count,scale=1){
  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.textBaseline='top';ctx.textAlign='left';
  ctx.fillStyle='#555555';ctx.fillRect(M,22,5,28);ctx.fillStyle=ink;font(ctx,23,true);text('機材オーダーシート',M+15,20,690);
  ctx.fillStyle=muted;font(ctx,11,true);text('案件名',M,55,65);ctx.fillStyle=ink;font(ctx,14,true);text(project||'—',M+65,53,680);
- ctx.textAlign='right';ctx.fillStyle=muted;font(ctx,11);text('登録 '+count+' 行　｜　'+pageNo+' / '+pageCount,W-M,24,250);
+ ctx.textAlign='right';
  ctx.fillStyle=ink;font(ctx,15,true);text('合計 '+total,W-M,52,260);ctx.textAlign='left';
  const head=page.head??HEAD,dates=page.dates||[];if(dates.length){ctx.fillStyle=tint;ctx.fillRect(M,73,tableW,dates.length*18+9);ctx.fillStyle=muted;font(ctx,12,true);text('使用日',M+10,80,66);ctx.fillStyle=ink;font(ctx,14,true);dates.forEach((v,i)=>text(v,M+78,78+i*18,tableW-90))}
  ctx.fillStyle='#e2e2e2';ctx.fillRect(M,head,tableW,TH);ctx.textBaseline='middle';ctx.lineWidth=.65;
@@ -36,7 +36,7 @@ function draw(canvas,page,pageNo,pageCount,project,total,unknown,count,scale=1){
   }
   rule(M,row.y+row.height,W-M,row.y+row.height)
  }
- ctx.textBaseline='top';ctx.textAlign='left';font(ctx,10.5);ctx.fillStyle=muted;rule(M,752,W-M,752);text(fit(ctx,unknown||'※ 未入力の空行は出力していません。',tableW-110),M,761,tableW-110);ctx.textAlign='right';text(pageNo+' / '+pageCount,W-M,761,100);ctx.textAlign='left';
+ if(unknown){ctx.textBaseline='top';ctx.textAlign='left';font(ctx,10.5);ctx.fillStyle=muted;rule(M,752,W-M,752);text(fit(ctx,unknown,tableW),M,761,tableW)}
 }
 function toBlob(canvas,type,quality){return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('画像の生成に失敗しました')),type,quality))}
 function pdf(jpegs,portrait=false,imageW=null,imageH=null){const encoder=new TextEncoder(),parts=[],offsets=[0];let pos=0;const add=v=>{const a=typeof v==='string'?encoder.encode(v):v;parts.push(a);pos+=a.byteLength};const object=(n,body)=>{offsets[n]=pos;add(n+' 0 obj\n');add(body);add('\nendobj\n')};add('%PDF-1.4\n%');add(new Uint8Array([226,227,207,211,10]));object(1,'<< /Type /Catalog /Pages 2 0 R >>');object(2,'<< /Type /Pages /Count '+jpegs.length+' /Kids ['+jpegs.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] >>');const w=portrait?595.275591:841.889764,h=portrait?841.889764:595.275591,iw=imageW??(portrait?PH:PW),ih=imageH??(portrait?PW:PH);
