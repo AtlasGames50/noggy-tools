@@ -52,7 +52,7 @@ function needsJobSync(){return writeJob(job)&&job.state==='success'&&!!job.id&&w
 async function refreshCatalog(){
  if(remoteSync)return remoteSync;
  if(!origin||!token)throw Error('Mac認証が必要です');
- if(!catalogReady){await poll();if(!catalogReady)throw Error('Mac側API v5が必要です')}
+ if(!catalogReady){await poll();if(remoteSync)return remoteSync;if(!catalogReady)throw Error('Mac側API v5が必要です')}
  if(job?.state==='running')throw Error('機材一覧の更新中です');
  if(!window.NoggyDB?.info().hydrated)throw Error('端末DB準備中');
  const v=epoch,id=writeJob(job)&&job.state==='success'?job.id:'';
@@ -88,17 +88,17 @@ for(const b of buttons)b.onclick=async()=>{const action=b.dataset.ruAction,compa
 };
 function keyBytes(k){const b=atob(k.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-k.length%4)%4));return Uint8Array.from(b,c=>c.charCodeAt(0))}
 if(supported())navigator.serviceWorker.ready.then(async r=>{reg=r;subscription=await r.pushManager.getSubscription();render()}).catch(()=>{});
-let pushAttempt=0;
+let pushAttempt=0,pushSession='';
 async function ensurePush(){
  if(!reg||!ready||!push.available||!supported()||!standalone()||Notification.permission!=='granted'||pushBusy||Date.now()-pushAttempt<15000)return;
- if(subscription&&push.registered)return;
+ if(subscription&&push.registered&&pushSession===origin+token)return;
  pushAttempt=Date.now();pushBusy=true;
  try{
  const key=keyBytes(push.public_key);
  const oldKey=subscription?.options?.applicationServerKey;
  if(oldKey&&String(new Uint8Array(oldKey))!==String(key)){await subscription.unsubscribe();subscription=null}
  if(!subscription)subscription=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
- await api('/api/push/register',subscription.toJSON());push.registered=true;
+ await api('/api/push/register',subscription.toJSON());push.registered=true;pushSession=origin+token;
  }catch(e){/* OS/browser permission is never overridden. */}
  finally{pushBusy=false;render()}
 }
