@@ -88,7 +88,19 @@ async function authorize(){
  return data.user.id;
 }
 const api={authorize,async read(){
- const c=await connect();const {data,error}=await c.from('noggy_documents').select('owner_id,document_key,version,payload,device_id,updated_at');if(error)throw Error(error.message);return data;
+ const c=await connect();
+ const head=await c.from('noggy_documents').select('owner_id,document_key,version,device_id,updated_at');
+ if(head.error)throw Error(head.error.message);
+ const known=[],missing=[];
+ for(const h of head.data){
+  const cached=[meta.bases[h.document_key],meta.conflicts[h.document_key]?.remote].find(d=>d&&d.owner_id===h.owner_id&&d.document_key===h.document_key&&d.version===h.version);
+  if(cached)known.push({...h,payload:cached.payload});else missing.push(h.document_key)
+ }
+ if(!missing.length)return known;
+ const full=await c.from('noggy_documents').select('owner_id,document_key,version,payload,device_id,updated_at').in('document_key',missing);
+ if(full.error)throw Error(full.error.message);
+ if(full.data.length!==missing.length)throw Error('共有データの一覧が更新されました。再同期します');
+ return known.concat(full.data);
 },async write(key,version,payload,device){
  const c=await connect();const {data,error}=await c.rpc('noggy_save_document',{p_key:key,p_expected_version:version,p_payload:payload,p_device_id:device});if(error)throw Error(error.message);return data;
 }};
