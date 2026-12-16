@@ -169,6 +169,7 @@ $('content').addEventListener('scroll',()=>{const el=$('content');if(!$('equipme
 window.NoggySyncStorage={
  ready:()=>startupDone&&hydrated&&!updating&&!reloading&&!drag&&!editing&&!equipmentHistoryBusy&&NoggyList.syncIdle(),
  read:get,write:put,
+ removeDocument:async d=>{if(d.storage==='local'){localStorage.removeItem(d.key);return}const db=await openDB();return new Promise((res,rej)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).delete(d.key);tx.oncomplete=()=>res();tx.onerror=tx.onabort=()=>rej(tx.error||Error('復元失敗'))})},
  listBackupKeys:async()=>{const db=await openDB();return new Promise((res,rej)=>{const r=db.transaction(STORE).objectStore(STORE).getAllKeys();r.onsuccess=()=>res(r.result.filter(k=>typeof k==='string'&&k.startsWith('noggy-sync-backup-')));r.onerror=()=>rej(r.error)})},
  flush:async()=>{await saveQueue;await NoggyList.flush()},
  preserveView:()=>{sessionStorage.setItem('noggy-tools-reload-view',JSON.stringify({tab:document.querySelector('nav button.active')?.dataset.tab||'0',list:NoggyList.active()}))},
