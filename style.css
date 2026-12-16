@@ -433,3 +433,24 @@ dialog::backdrop{background:#20365055}
 #placeholder .acctTabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;overflow:visible;min-width:0}
 #placeholder .acctTabs button{min-width:0;width:100%;padding:9px 2px;min-height:40px;white-space:normal;overflow-wrap:anywhere;font-size:clamp(10px,3.1vw,13px);line-height:1.3;text-align:center}
 @media(min-width:700px){#placeholder .acctHead{padding:12px 18px}#placeholder .acctTabs{gap:8px}#placeholder .acctTabs button{padding:10px 6px;min-height:44px}}
+
+/* v96: receipt attachments, original viewer and annual export. */
+.receiptBox{grid-column:1/-1;background:#f3f7fc;border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.receiptHead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.receiptHead h3,.receiptHead h2{margin:0;font-size:14px}
+.receiptActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.receiptActions button,.receiptExportCard>button{min-height:44px;padding:9px 6px;white-space:normal;line-height:1.4}
+.receiptBox #acctReceiptStatus,.receiptExportCard #acctReceiptExportStatus{font-size:12px;overflow-wrap:anywhere;margin:8px 0}
+.receiptBox #acctReceiptStatus:empty,.receiptExportCard #acctReceiptExportStatus:empty{display:none}
+.receiptItem{display:flex;align-items:center;gap:6px;padding:7px 0;border-top:1px solid var(--line)}
+.receiptFileName{flex:1;min-width:0;font-size:12px;overflow-wrap:anywhere}
+.receiptItem button{flex:none;min-height:36px;padding:7px}
+.receiptRemove{color:#a34a44}
+.receiptBox>small{display:block;margin-top:9px;line-height:1.5}
+.receiptCardLink{margin-top:10px}
+.receiptCardLink>button{min-height:38px}
+.receiptExportCard>button{width:100%}
+.receiptViewer{width:min(94vw,680px);max-height:86dvh;overflow:auto;gap:12px}
+.receiptViewer>strong{overflow-wrap:anywhere}
+.receiptViewer>img{display:block;max-width:100%;max-height:62dvh;object-fit:contain;align-self:center}
+.receiptViewer .receiptActions{flex:none}
