@@ -3,8 +3,8 @@
 const el=id=>document.getElementById(id),buttons=[...document.querySelectorAll('[data-ru-action]')],page=el('remoteUpdatePage');
 if(!page)return;
 const KEY='noggy-tools-remote-update-origin',AUTH='noggy-tools-remote-update-session';
-let origin='',token='',ready=false,writes=false,loading=false,polling=false,job=null,companies={},push={},reg=null,subscription=null,epoch=0,pushBusy=false,catalogReady=false,syncing=false,syncError='',syncAt=0,initialSync=false,remoteSync=null,codeRotation=false,authenticated=false,pandaAuto=false,pandaControl=false,pandaResume=null,pandaPause=false,pandaRepair=false;
-const labels={test:'Google接続テスト',map_test:'Map Rental接続テスト',audit:'公式掲載照合',company:'個別更新',all:'全社一括更新',all22:'一括更新',map_update:'Map Rental更新'};
+let maintenance=false;let origin='',token='',ready=false,writes=false,loading=false,polling=false,job=null,companies={},push={},reg=null,subscription=null,epoch=0,pushBusy=false,catalogReady=false,syncing=false,syncError='',syncAt=0,initialSync=false,remoteSync=null,codeRotation=false,authenticated=false,pandaAuto=false,pandaControl=false,pandaResume=null,pandaPause=false,pandaRepair=false;
+const labels={test:'Google接続テスト',map_test:'Map Rental接続テスト',audit:'公式掲載照合',company:'個別更新',all:'全社一括更新',all22:'一括更新',map_update:'Map Rental更新',maintenance_duplicates:'重複機材の調査',maintenance_prices:'価格調査',maintenance_apply:'選択内容の反映'};
 const pushLabels={pending:'通知送信中',sent:'通知サービス受付済み（端末到達は未確認）',not_registered:'通知未登録',failed:'通知送信失敗',expired:'通知の再登録が必要'};
 function validate(s){try{const u=new URL(s.trim());if(u.protocol!=='https:'||!/^([a-z0-9-]+\.)+ts\.net$/.test(u.hostname)||u.port||u.username||u.password||u.search||u.hash||!['/','/health'].includes(u.pathname))return '';return u.origin}catch{return ''}}
 try{origin=validate(localStorage.getItem(KEY)||'');const auth=JSON.parse(sessionStorage.getItem(AUTH)||'null');if(auth&&auth.origin===origin&&typeof auth.token==='string')token=auth.token}catch{}
@@ -53,6 +53,7 @@ function render(){
  j.notification?pushLabels[j.notification]||'通知状態不明':'', pending&&syncError?'DB同期：'+syncError+'（自動再試行）':'', !pending&&writeJob(j)&&j.state==='success'?'端末DB：'+(window.NoggyDB?.info().count||0).toLocaleString('ja-JP')+'件保存済み':''
  ].filter(Boolean).join('\n')}else el('ruJobText').textContent='';
  el('ruJobText').hidden=!el('ruJobText').textContent;
+ window.NoggyMaintenance?.refresh();
 }
 async function api(path,body,timeout=12000){
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeout);
@@ -63,7 +64,7 @@ async function api(path,body,timeout=12000){
  }finally{clearTimeout(timer)}
 }
 function applyCompanies(next){if(!next||typeof next!=='object'||Array.isArray(next))throw Error('Mac側API v4が必要です。');const old=el('ruCompany').value;const signature=JSON.stringify(next);if(signature===JSON.stringify(companies))return;companies=next;el('ruCompany').replaceChildren();for(const [key,name] of Object.entries(companies)){if(!/^[a-z0-9_]+$/.test(key)||typeof name!=='string')continue;const opt=document.createElement('option');opt.value=key;opt.textContent=name;el('ruCompany').append(opt)}if(Object.hasOwn(companies,old))el('ruCompany').value=old}
-function writeJob(j){return ['all','company','all22','map_update'].includes(j?.action)}
+function writeJob(j){return ['all','company','all22','map_update','maintenance_apply'].includes(j?.action)}
 function needsJobSync(){return writeJob(job)&&job.state==='success'&&!!job.id&&window.NoggyDB?.info().jobId!==job.id}
 async function refreshCatalog(){
  if(remoteSync)return remoteSync;
@@ -81,16 +82,25 @@ async function refreshCatalog(){
  return remoteSync;
 }
 window.NoggyRemoteCatalog={hasSession:()=>!!(origin&&token),refresh:refreshCatalog};
+window.NoggyMaintenanceAPI={
+ state:()=>({supported:maintenance,connected:ready,writes,busy:loading||syncing||job?.state==='running'||needsJobSync(),job:job?{...job}:null,companies:{...companies}}),
+ async start(request){
+  if(!maintenance||!ready||loading||syncing||job?.state==='running'||needsJobSync())throw Error('Mac接続または更新状況を確認してください');
+  if(request.kind==='apply'&&!writes)throw Error('Mac側の更新許可が必要です');
+  loading=true;render();try{const result=await api('/api/maintenance/start',request);if(!/^[a-f0-9]{24}$/.test(result.id))throw Error('開始IDを取得できません');job={id:result.id,state:'running',action:'maintenance_'+request.kind,company:request.company||null,started:new Date().toISOString(),messages:[]};return result}finally{loading=false;render();poll()}
+ },
+ result:(id,page=0,view='items')=>{if(!maintenance||!ready)throw Error('Mac接続を確認してください');return api('/api/maintenance/result?job='+encodeURIComponent(id)+'&page='+page+'&view='+view,undefined,30000)}
+};
 function maybeSync(){if(!ready||!catalogReady||syncing||job?.state==='running'||!window.NoggyDB?.info().hydrated||Date.now()-syncAt<15000)return;
  if(needsJobSync()||!initialSync)refreshCatalog().catch(()=>{});
 }
 async function poll(){
  if(!origin||!token||polling||document.hidden)return;polling=true;const version=epoch;
- try{const d=await api('/api/status');if(version!==epoch)return;applyCompanies(d.companies);authenticated=true;codeRotation=d.code_rotation===true;pandaAuto=d.panda_auto===true;pandaControl=d.panda_control===true;pandaRepair=d.panda_repair===true;pandaResume=['panda','all','all22'].includes(d.panda_resume?.action)?d.panda_resume:null;pandaPause=d.panda_pause_available===true;ready=d.ready===true;writes=d.updates_enabled===true;catalogReady=d.catalog_sync===true;job=d.job||null;push=d.push||{};status(ready?'Mac接続済み':'PC版要確認',ready);el('ruDetails').textContent=!catalogReady?'端末DB連携にはMac側API v5が必要です':writes?(pandaAuto?'更新許可あり・PandaBrave自動連携':'更新許可あり・PANDA自動連携にはMac側API v7が必要です'):'読み取り専用／設定を確認してください';}
- catch(e){if(version!==epoch)return;ready=false;authenticated=false;codeRotation=false;pandaAuto=false;pandaControl=false;pandaRepair=false;pandaResume=null;pandaPause=false;if(e.status===401){token='';sessionSave();status('再認証が必要');el('ruDetails').textContent='Macに表示された新しい接続コードを入力してください。'}else{status('接続確認失敗');el('ruDetails').textContent='Tailscale・MacのAPI v4・ネット接続を確認してください。実行済みの処理を再送しないでください。'}}
+ try{const d=await api('/api/status');if(version!==epoch)return;applyCompanies(d.companies);authenticated=true;maintenance=d.maintenance===true;codeRotation=d.code_rotation===true;pandaAuto=d.panda_auto===true;pandaControl=d.panda_control===true;pandaRepair=d.panda_repair===true;pandaResume=['panda','all','all22'].includes(d.panda_resume?.action)?d.panda_resume:null;pandaPause=d.panda_pause_available===true;ready=d.ready===true;writes=d.updates_enabled===true;catalogReady=d.catalog_sync===true;job=d.job||null;push=d.push||{};status(ready?'Mac接続済み':'PC版要確認',ready);el('ruDetails').textContent=!catalogReady?'端末DB連携にはMac側API v5が必要です':writes?(pandaAuto?'更新許可あり・PandaBrave自動連携':'更新許可あり・PANDA自動連携にはMac側API v7が必要です'):'読み取り専用／設定を確認してください';}
+ catch(e){if(version!==epoch)return;ready=false;authenticated=false;maintenance=false;codeRotation=false;pandaAuto=false;pandaControl=false;pandaRepair=false;pandaResume=null;pandaPause=false;if(e.status===401){token='';sessionSave();status('再認証が必要');el('ruDetails').textContent='Macに表示された新しい接続コードを入力してください。'}else{status('接続確認失敗');el('ruDetails').textContent='Tailscale・MacのAPI v4・ネット接続を確認してください。実行済みの処理を再送しないでください。'}}
  finally{polling=false;render();if(ready){maybeSync();ensurePush()}}
 }
-function reset(){epoch++;ready=false;pandaAuto=false;pandaControl=false;pandaRepair=false;pandaResume=null;pandaPause=false;authenticated=false;codeRotation=false;writes=false;catalogReady=false;initialSync=false;syncError='';syncAt=0;token='';job=null;companies={};push={};sessionSave();el('ruCompany').replaceChildren();el('ruDetails').textContent='';status('未接続');render()}
+function reset(){maintenance=false;epoch++;ready=false;pandaAuto=false;pandaControl=false;pandaRepair=false;pandaResume=null;pandaPause=false;authenticated=false;codeRotation=false;writes=false;catalogReady=false;initialSync=false;syncError='';syncAt=0;token='';job=null;companies={};push={};sessionSave();el('ruCompany').replaceChildren();el('ruDetails').textContent='';status('未接続');render()}
 el('remoteUpdateSetup').onclick=()=>{const value=prompt('TailscaleのHTTPS接続先を入力してください。',origin);if(value===null)return;const v=validate(value);if(value.trim()&&!v){alert('https:// から始まる .ts.net のURLを指定してください。');return}origin=v;try{if(v)localStorage.setItem(KEY,v);else localStorage.removeItem(KEY)}catch{}reset()};
 el('ruAuth').onclick=()=>{if(supported()&&standalone()&&Notification.permission==='default')Notification.requestPermission().then(()=>ensurePush()).catch(()=>{});const v=el('ruToken').value.trim();if(!v&&!token){alert('接続コードを入力してください。');return}if(v){epoch++;authenticated=false;codeRotation=false;initialSync=false;syncAt=0;token=v;sessionSave();el('ruToken').value=''}poll()};
 el('ruRotateCode').onclick=async()=>{
