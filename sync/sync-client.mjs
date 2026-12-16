@@ -1,6 +1,6 @@
-import {deviceName,conflictNames} from './device-names.mjs?v=95';
-import {DOCUMENTS,canonical} from './sync-core.mjs?v=95';
-import {createSyncEngine,labels} from './sync-engine.mjs?v=95';
+import {deviceName,conflictNames} from './device-names.mjs?v=96';
+import {DOCUMENTS,canonical} from './sync-core.mjs?v=96';
+import {createSyncEngine,labels} from './sync-engine.mjs?v=96';
 const URL='https://xadcwkfnzarvqkzfnwsc.supabase.co';
 const KEY="sb_publishable_adwN56q49NM7DiauEM0MrA_EuUt6Kt_";
 const SDK_URL='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0'; // fixed dependency version
@@ -99,6 +99,12 @@ async function refreshDeviceNames(c){
  if(result.error)throw Error('端末名の取得に失敗しました');
  deviceNames=Object.assign(Object.create(null),Object.fromEntries(result.data.map(d=>[d.device_id,d.device_name])));
 }
+// Use the same authenticated, allowlisted client; never publish receipt URLs.
+window.NoggyReceiptCloud=async()=>{
+ if(!meta?.enabled||!meta.owner)throw Error('共有ログインが必要です');
+ const owner=await authorize();if(owner!==meta.owner)throw Error('共有アカウントが異なります');
+ const c=await connect();return {owner,bucket:c.storage.from('noggy-receipts')};
+};
 const api={authorize,async read(){
  const c=await connect();
  try{await refreshDeviceNames(c)}catch{deviceNames=Object.create(null)}
@@ -115,7 +121,12 @@ const api={authorize,async read(){
  if(full.data.length!==missing.length)throw Error('共有データの一覧が更新されました。再同期します');
  return known.concat(full.data);
 },async write(key,version,payload,device){
- const c=await connect();const {data,error}=await c.rpc('noggy_save_document',{p_key:key,p_expected_version:version,p_payload:payload,p_device_id:device});if(error)throw Error(error.message);return data;
+ const c=await connect();
+ if(key==='expense.state'){
+  if(!window.NoggyReceipts&&['expenses','advances'].some(k=>payload?.[k]?.some(r=>r.receipts?.length)))throw Error('領収書機能を読み込めません。アプリを更新してください');
+  if(window.NoggyReceipts)await window.NoggyReceipts.ensureCloud(c.storage.from('noggy-receipts'),meta.owner,payload,meta.bases[key]?.payload);
+ }
+ const {data,error}=await c.rpc('noggy_save_document',{p_key:key,p_expected_version:version,p_payload:payload,p_device_id:device});if(error)throw Error(error.message);return data;
 }};
 function showConflicts(){
  const box=byId('syncConflicts');box.replaceChildren();
