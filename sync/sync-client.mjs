@@ -101,7 +101,7 @@ async function refreshDeviceNames(c){
 }
 const api={authorize,async read(){
  const c=await connect();
- await refreshDeviceNames(c);
+ try{await refreshDeviceNames(c)}catch{deviceNames=Object.create(null)}
  const head=await c.from('noggy_documents').select('owner_id,document_key,version,device_id,updated_at');
  if(head.error)throw Error(head.error.message);
  const known=[],missing=[];
