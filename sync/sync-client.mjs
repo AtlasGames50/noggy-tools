@@ -8,7 +8,7 @@ const same=(a,b)=>canonical(a)===canonical(b);
 const byId=id=>document.getElementById(id);
 const adapter=()=>window.NoggySyncStorage;
 let meta,client,engine,initializing=false,running=false,lastActivity=Date.now(),sdkPromise;
-const info=(s)=>{byId('syncStatus').textContent=s;byId('syncButton').textContent=s};
+const info=(s)=>{byId('syncStatus').textContent=s;byId('syncButton').title=s;byId('syncButton').setAttribute('aria-label','端末間共有：'+s);byId('syncButton').dataset.status=s};
 for(const event of ['pointerdown','keydown','input','touchstart'])document.addEventListener(event,()=>lastActivity=Date.now(),{capture:true,passive:true});
 function canApply(force=false){return document.visibilityState==='visible'&&adapter()?.ready()&&!document.querySelector('dialog[open]')&&!window.NoggyFlick?.isOpen()&&!document.activeElement?.matches('input,textarea,select,[contenteditable=true]')&&(force||Date.now()-lastActivity>3000)}
 async function capture(){
@@ -31,7 +31,7 @@ const store={capture,backup,saveMeta:v=>adapter().write(META,v),
  async applyIfIdle(pulls,ack){
   if(!canApply())return false;
   const oldInert=document.body.inert;document.body.inert=true;
-  let reloading=false;
+  let reloading=false,originals=null,written=[];
   try{
    const current=await capture();
    if(!pulls.every(p=>same(current[p.key],p.local)))return false;
@@ -40,11 +40,21 @@ const store={capture,backup,saveMeta:v=>adapter().write(META,v),
     if(p.local!==undefined&&p.key==='order.draft'&&!same(adapter().draftSnapshot(),p.local))throw Error('Orderの端末保存を確認してください');
     if(p.local!==undefined&&p.key==='equipment.list'&&!same(adapter().listSnapshot(),p.local))throw Error('リストの端末保存を確認してください');
    }
-   await backup({reason:'before-remote-apply',documents:current,remote:pulls});
+   await backup({reason:'before-remote-apply',documents:Object.fromEntries(pulls.map(p=>[p.key,current[p.key]])),remote:pulls});
+   originals=current;
    adapter().preserveView();
-   for(const p of pulls)await writeLocal(p.key,p.remote.payload);
+   for(const p of pulls){await writeLocal(p.key,p.remote.payload);written.push(p.key)}
    await ack();
    reloading=true;location.reload();return true;
+  }catch(e){
+   if(originals&&written.length){
+    let failed=false;
+    for(const key of written.reverse()){
+     try{if(originals[key]===undefined)await adapter().removeDocument(DOCUMENTS[key]);else await writeLocal(key,originals[key])}catch{failed=true}
+    }
+    if(failed)throw Error('端末保存の復元に失敗しました。バックアップを保存し、共有を停止してください');
+   }
+   throw e;
   }finally{if(!reloading)document.body.inert=oldInert}
  }};
 async function sdk(){
@@ -93,7 +103,8 @@ async function tick(choice=null){
  try{
   await navigator.locks.request('noggy-device-sync-cycle',{ifAvailable:true},async lock=>{
    if(!lock){info('別タブ同期中');return}
-   if(!engine)engine=createSyncEngine({store,api,meta});
+   const latest=await adapter().read(META);if(!latest?.enabled||latest.owner!==meta.owner){meta=latest||meta;info('共有停止');return}
+   meta=latest;engine=createSyncEngine({store,api,meta});
    const result=await engine.cycle(choice);
    if(result.status==='reload')return;
    info(result.status==='synced'?'同期完了':result.status==='conflict'?'同期確認':result.status==='waiting'?'反映待ち':'同期待ち');
@@ -115,7 +126,7 @@ async function init(){
 byId('syncButton').onclick=async()=>{await init();byId('syncDialog').showModal();showConflicts()};
 byId('syncClose').onclick=()=>byId('syncDialog').close();
 byId('syncLogin').onsubmit=async e=>{
- e.preventDefault();if(running||!meta)return;
+ e.preventDefault();if(running||!meta||!navigator.onLine){byId('syncStatus').textContent='オンラインで端末データの読み込み完了後にログインしてください';return}
  const button=byId('syncSignIn');button.disabled=true;
  try{
   const c=await connect(),email=byId('syncEmail').value.trim(),password=byId('syncPassword').value;
@@ -139,7 +150,7 @@ byId('syncStop').onclick=async()=>{
  meta.enabled=false;await store.saveMeta(meta);if(client)await client.auth.signOut({scope:'local'});engine=null;info('共有設定');
 };
 byId('syncExport').onclick=async()=>{
- try{const blob=new Blob([JSON.stringify({kind:'noggy-sync-backup',at:new Date().toISOString(),documents:await capture(),conflicts:meta?.conflicts||{}},null,2)],{type:'application/json'});const url=globalThis.URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='NoggyTools-共有バックアップ-'+Date.now()+'.json';a.click();setTimeout(()=>globalThis.URL.revokeObjectURL(url),30000)}catch(e){byId('syncStatus').textContent=e.message}
+ try{const blob=new Blob([JSON.stringify({kind:'noggy-sync-backup',at:new Date().toISOString(),documents:await capture(),conflicts:meta?.conflicts||{},archives:await Promise.all((await adapter().listBackupKeys()).map(k=>adapter().read(k)))},null,2)],{type:'application/json'});const url=globalThis.URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='NoggyTools-共有バックアップ-'+Date.now()+'.json';a.click();setTimeout(()=>globalThis.URL.revokeObjectURL(url),30000)}catch(e){byId('syncStatus').textContent=e.message}
 };
 window.addEventListener('online',()=>tick());window.addEventListener('offline',()=>{if(meta?.enabled)info('オフライン')});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')tick()});
 setInterval(()=>{if(!meta)init();else if(meta.enabled)tick()},15000);
