@@ -1,5 +1,6 @@
-import {DOCUMENTS,canonical} from './sync-core.mjs?v=91';
-import {createSyncEngine,labels} from './sync-engine.mjs?v=91';
+import {deviceName,conflictNames} from './device-names.mjs?v=92';
+import {DOCUMENTS,canonical} from './sync-core.mjs?v=92';
+import {createSyncEngine,labels} from './sync-engine.mjs?v=92';
 const URL='https://xadcwkfnzarvqkzfnwsc.supabase.co';
 const KEY="sb_publishable_adwN56q49NM7DiauEM0MrA_EuUt6Kt_";
 const SDK_URL='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0'; // fixed dependency version
@@ -19,6 +20,7 @@ if(channel){
 function peerActive(){for(const [id,t] of peers){if(Date.now()-t>12000)peers.delete(id)}return peers.size>0}
 const byId=id=>document.getElementById(id);
 const adapter=()=>window.NoggySyncStorage;
+const localName=deviceName(navigator.userAgent,navigator.platform,navigator.maxTouchPoints);let deviceNames=Object.create(null),registeredDevice='';
 let meta,client,engine,initializing=false,running=false,lastActivity=Date.now(),sdkPromise;
 const info=(s)=>{byId('syncStatus').textContent=s;byId('syncButton').textContent=({'同期完了':'同期済','同期中':'同期中','オフライン':'未送信','同期確認':'要確認','反映待ち':'反映待ち','同期待ち':'同期待ち'})[s]||'共有';byId('syncButton').title=s;byId('syncButton').setAttribute('aria-label','端末間共有：'+s);byId('syncButton').dataset.status=s};
 for(const event of ['pointerdown','keydown','input','touchstart'])document.addEventListener(event,()=>lastActivity=Date.now(),{capture:true,passive:true});
@@ -87,8 +89,19 @@ async function authorize(){
  if(gate.error||gate.data!==true)throw Error('このアカウントには同期許可がありません');
  return data.user.id;
 }
+async function refreshDeviceNames(c){
+ const key=meta.owner+':'+meta.device+':'+localName;
+ if(registeredDevice!==key){
+  const result=await c.from('noggy_sync_devices').upsert({owner_id:meta.owner,device_id:meta.device,device_name:localName},{onConflict:'owner_id,device_id'});
+  if(result.error)throw Error('端末名の登録に失敗しました');registeredDevice=key;
+ }
+ const result=await c.from('noggy_sync_devices').select('device_id,device_name');
+ if(result.error)throw Error('端末名の取得に失敗しました');
+ deviceNames=Object.assign(Object.create(null),Object.fromEntries(result.data.map(d=>[d.device_id,d.device_name])));
+}
 const api={authorize,async read(){
  const c=await connect();
+ await refreshDeviceNames(c);
  const head=await c.from('noggy_documents').select('owner_id,document_key,version,device_id,updated_at');
  if(head.error)throw Error(head.error.message);
  const known=[],missing=[];
@@ -108,10 +121,11 @@ function showConflicts(){
  const box=byId('syncConflicts');box.replaceChildren();
  for(const [key,p] of Object.entries(meta?.conflicts||{})){
   const row=document.createElement('div');row.style.cssText='border-top:1px solid #ddd;padding:8px 0';
-  const t=document.createElement('p');t.textContent=labels[key]+'：端末と共有側の変更が競合しています';row.append(t);
-  if(p.remote){for(const [use,label] of [['local','この端末を採用'],['remote','共有側を採用']]){
+  const names=conflictNames(localName,meta.device,p.remote?.device_id,deviceNames);
+  const t=document.createElement('p');t.textContent=labels[key]+'：'+names.localName+'と'+names.remoteName+'の内容が異なります';row.append(t);
+  if(p.remote){for(const [use,label] of [['local',names.local],['remote',names.remote]]){
    const b=document.createElement('button');b.type='button';b.className='quiet';b.textContent=label;b.onclick=async()=>{
-    if(!confirm(labels[key]+'の'+label+'。双方の内容を端末にバックアップしてから反映しますか？'))return;
+    if(!confirm(labels[key]+'：'+label+'。選ばなかった内容もバックアップに残します。よろしいですか？'))return;
     byId('syncDialog').close();lastActivity=0;document.activeElement?.blur();await tick({key,version:p.remote.version,local:p.local,use});
    };row.append(b)
   }}
@@ -173,7 +187,7 @@ byId('syncNow').onclick=()=>{byId('syncDialog').close();document.activeElement?.
 byId('syncStop').onclick=async()=>{
  if(running||!meta)return;
  if(!confirm('この端末の共有同期を停止しますか？ 保存済みデータは削除しません。'))return;
- meta.enabled=false;await store.saveMeta(meta);if(client)await client.auth.signOut({scope:'local'});engine=null;info('共有設定');
+ meta.enabled=false;await store.saveMeta(meta);if(client)await client.auth.signOut({scope:'local'});engine=null;registeredDevice='';deviceNames=Object.create(null);info('共有設定');
 };
 byId('syncExport').onclick=async()=>{
  try{const blob=new Blob([JSON.stringify({kind:'noggy-sync-backup',at:new Date().toISOString(),documents:await capture(),conflicts:meta?.conflicts||{},archives:await Promise.all((await adapter().listBackupKeys()).map(k=>adapter().read(k)))},null,2)],{type:'application/json'});const url=globalThis.URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='NoggyTools-共有バックアップ-'+Date.now()+'.json';a.click();setTimeout(()=>globalThis.URL.revokeObjectURL(url),30000)}catch(e){byId('syncStatus').textContent=e.message}
