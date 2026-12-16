@@ -1,4 +1,4 @@
-import {DOCUMENTS,canonical,planDocument,resolveConflict} from './sync-core.mjs?v=91';
+import {DOCUMENTS,canonical,planDocument,resolveConflict} from './sync-core.mjs?v=92';
 const same=(a,b)=>canonical(a)===canonical(b);
 export const labels={'order.draft':'Order下書き','equipment.list':'機材リスト','equipment.history':'機材履歴','invoice.draft':'請求書下書き','invoice.profile':'請求元設定','invoice.history':'請求履歴','labor.state':'人件費・履歴・単価','expense.state':'経費管理・マスター'};
 export function createSyncEngine({store,api,meta}) {
