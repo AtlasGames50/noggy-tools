@@ -49,7 +49,7 @@ function select(k,label,values,v){const all=[...new Set([...values,...(v&&!value
 function renderMaster(b){b.innerHTML='<section class="acctCard"><h2>経費項目・按分割合</h2><p class="acctNote">空欄は記録ごとに設定。変更は新規記録に適用します。</p>'+state.master.categories.map((r,i)=>'<div class="acctMasterRow"><span>'+esc(r.name)+'</span><input type="text" inputmode="decimal" aria-label="'+esc(r.name)+'の按分割合" data-rate="'+i+'" value="'+esc(r.rate)+'"><span>%</span><button class="quiet" data-master-delete="categories" data-index="'+i+'">×</button></div>').join('')+'<div class="acctMasterAdd"><input id="acctNewCategory" type="text" placeholder="項目名" aria-label="追加する項目"><button class="quiet" data-master-add="categories">追加</button></div></section>'+[['payments','支払方法'],['receipts','入金方法'],['contents','内容の定型文']].map(([k,label])=>'<section class="acctCard"><h2>'+label+'</h2>'+state.master[k].map((v,i)=>'<div class="acctSummaryRow"><span>'+esc(v)+'</span><button class="quiet" data-master-delete="'+k+'" data-index="'+i+'">×</button></div>').join('')+'<div class="acctMasterAdd"><input type="text" id="acctNew'+k+'" aria-label="追加する'+label+'" placeholder="'+label+'"><button class="quiet" data-master-add="'+k+'">追加</button></div></section>').join('')}
 function blank(k){return k==='sales'?{date:today(),dueDate:'',paidDate:'',client:'',project:'',invoice:'',labor:'',equipment:'0',advance:'0',advanceInclusive:true,serviceTax:'',received:'',withholding:'未確認',withheld:'',method:state.master.receipts[0]||'',note:'後日精算'}:{date:today(),category:'',content:'',amount:'',rate:'',method:'',note:'',settled:k==='advances'?'未':'経費'}}
 function receiptFields(){
- return '<section class="receiptBox"><div class="receiptHead"><h3>領収書・レシート</h3><span id="acctReceiptCount" class="muted"></span></div><div class="receiptActions"><button id="acctReceiptCamera" type="button" class="primary">カメラで撮影</button><button id="acctReceiptFiles" type="button" class="quiet">写真・PDFを選択</button></div><input id="acctReceiptCameraInput" type="file" accept="image/*" capture="environment" hidden><input id="acctReceiptFilesInput" type="file" accept="image/jpeg,image/png,image/heic,image/heif,application/pdf,.heic,.heif,.pdf" multiple hidden><p id="acctReceiptStatus" role="status" class="muted"></p><div id="acctReceiptList"></div><small>原本を保存します。1ファイル10MBまで。</small></section>';
+ return '<section class="receiptBox"><div class="receiptHead"><h3>領収書・レシート</h3><span id="acctReceiptCount" class="muted"></span></div><div class="receiptActions"><button id="acctReceiptCamera" type="button" class="primary">カメラでスキャン</button><button id="acctReceiptFiles" type="button" class="quiet">写真・PDFを選択</button></div><input id="acctReceiptFilesInput" type="file" accept="image/jpeg,image/png,image/heic,image/heif,application/pdf,.heic,.heif,.pdf" multiple hidden><p id="acctReceiptStatus" role="status" class="muted"></p><div id="acctReceiptList"></div><small>スキャンは自動切り抜き・台形補正に対応。補正画像と撮影原本を保存します。1ファイル10MBまで。</small></section>';
 }
 function renderReceipts(){
  if(!edit||!$('acctReceiptList'))return;
@@ -82,9 +82,21 @@ async function attachReceipts(input){
 }
 function bindReceiptFields(){
  if(!$('acctReceiptList'))return;
- $('acctReceiptCamera').onclick=()=>$('acctReceiptCameraInput').click();
+ $('acctReceiptCamera').onclick=async()=>{
+  const current=edit;if(!current||current.receiptBusy)return;
+  if((window.NoggyReceipts?.refs(current.row)||[]).length>28){$('acctReceiptStatus').textContent='スキャンと撮影原本の2ファイル分の空きを確保してください（1記録30ファイルまで）';return}
+  try{
+   if(!window.NoggyScanner)throw Error('スキャン機能を読み込めません。アプリを更新してください');
+   current.receiptBusy=true;$('acctSave').disabled=true;
+   const files=await window.NoggyScanner.open();
+   current.receiptBusy=false;
+   if(edit!==current)return;
+   if(files?.length)await attachReceipts({files,value:''});
+  }catch(e){if(edit===current)$('acctReceiptStatus').textContent=e.message}
+  finally{current.receiptBusy=false;if(edit===current)$('acctSave').disabled=false}
+ };
  $('acctReceiptFiles').onclick=()=>$('acctReceiptFilesInput').click();
- $('acctReceiptCameraInput').onchange=e=>attachReceipts(e.target);
+ 
  $('acctReceiptFilesInput').onchange=e=>attachReceipts(e.target);
  $('acctReceiptList').onclick=async e=>{
   const b=e.target.closest('button');if(!b||!edit||edit.receiptBusy)return;
