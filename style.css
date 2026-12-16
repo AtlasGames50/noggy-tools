@@ -454,3 +454,5 @@ dialog::backdrop{background:#20365055}
 .receiptViewer>strong{overflow-wrap:anywhere}
 .receiptViewer>img{display:block;max-width:100%;max-height:62dvh;object-fit:contain;align-self:center}
 .receiptViewer .receiptActions{flex:none}
+
+.receiptCorrection{border:1px solid var(--line);border-radius:10px;padding:9px;background:var(--bg)}.receiptCorrection summary{cursor:pointer;font-weight:650;color:var(--accent)}.receiptCropFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0}.receiptCropFields label{display:flex;align-items:center;gap:6px;font-size:12px}.receiptCropFields input{min-width:0;width:100%;accent-color:var(--accent)}.receiptCorrection canvas{display:block;max-width:100%;max-height:45dvh;object-fit:contain;margin:8px auto}.receiptCorrection small{display:block;margin-top:8px;line-height:1.5}
