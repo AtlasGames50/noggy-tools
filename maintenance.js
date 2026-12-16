@@ -78,22 +78,65 @@ window.NoggyMaintenance=(()=>{
   d.showModal();frame.src=u.href;
  }
  function link(url){const u=productURL(url);if(!u)return make('span','muted','URLなし');const b=button('商品ページを開く','quiet maintLink',()=>openProduct(u,b));return b}
+ // Cards use the existing server contract: duplicate {id,keep}, price {id}.
+ function choiceStyle(node,active,text){
+  node.classList.toggle('is-selected',active);node.dataset.selected=String(active);
+  node.setAttribute('aria-pressed',String(active));
+  const status=node.querySelector('.maintChoiceStatus');if(status)status.textContent=text;
+ }
+ function choiceCard(cls,children,fn,disabled=false){
+  const b=make('button','maintChoiceCard '+cls);b.type='button';b.disabled=disabled;
+  b.append(...children,make('span','maintChoiceStatus',''));
+  b.onclick=fn;return b;
+ }
  function drawItem(item,kind){
   const card=make('article','maintItem');
   if(kind==='duplicates'){
    const r=item.items[0].values;card.append(make('small','muted',r[0]),make('strong','',r[2]),make('div','maintPrice',fmt(r[3])));
    if(item.protected)card.append(make('p','maintWarning',item.reason));
+   else card.append(make('small','muted','残す機材のカードをタップしてください。'));
+   const options=[];
+   const update=()=>{
+    for(const {node,entry} of options){
+     const active=selection.get(item.id)?.keep===entry.row&&!item.protected;
+     choiceStyle(node,active,item.protected?'保護対象':active?'残す機材として選択中':'タップして選択');
+    }
+    if(keepAll)choiceStyle(keepAll,false,!selection.has(item.id)?'変更なし':'');
+    updateApply();
+   };
+   let keepAll=null;
    for(const entry of item.items){
-    const row=make('div','maintOption'),label=make('label'),radio=make('input');radio.type='radio';radio.name='maint-keep-'+item.id;radio.checked=selection.get(item.id)?.keep===entry.row;radio.disabled=item.protected;
-    radio.onchange=()=>{if(selection.size>=300&&!selection.has(item.id)){radio.checked=false;msg('1回の反映は300グループまでです');return}selection.set(item.id,{id:item.id,keep:entry.row});updateApply()};
-    const info=make('div');info.append(make('strong','',entry.values[1]||'カテゴリーなし'),make('small','muted','機材一覧 '+entry.row+'行'),make('small','maintURL',entry.values[4]||'URLなし'));label.append(radio,info);row.append(label,link(entry.values[4]));card.append(row)
+    const row=make('div','maintOption maintOptionCard');
+    const node=choiceCard('maintDuplicateChoice',[
+     make('strong','',entry.values[1]||'カテゴリーなし'),
+     make('small','muted','機材一覧 '+entry.row+'行'),
+     make('small','maintURL',entry.values[4]||'URLなし')
+    ],()=>{
+     if(item.protected)return;
+     if(selection.get(item.id)?.keep===entry.row)selection.delete(item.id);
+     else{if(selection.size>=300&&!selection.has(item.id)){msg('1回の反映は300グループまでです');return}selection.set(item.id,{id:item.id,keep:entry.row})}
+     update();
+    },item.protected);
+    options.push({node,entry});row.append(node,link(entry.values[4]));card.append(row)
    }
-   if(!item.protected){const b=button('このグループは両方／全件残す','quiet',()=>{selection.delete(item.id);card.querySelectorAll('input').forEach(x=>x.checked=false);updateApply()});card.append(b)}
+   if(!item.protected){
+    keepAll=choiceCard('maintKeepAll',[make('span','','全件残す（統合しない）')],()=>{selection.delete(item.id);update()});
+    card.append(keepAll)
+   }
+   update();
   }else{
    const r=item.values;card.append(make('small','muted',r[0]+' ・ '+r[1]),make('strong','',r[2]));
    if(view==='unknown'){card.append(make('div','maintPrice',fmt(r[3])),make('p','maintWarning',item.reason),link(r[4]));return card}
-   const label=make('label','maintChoose'),check=make('input');check.type='checkbox';check.checked=selection.has(item.id);check.onchange=()=>{if(check.checked){if(selection.size>=300){check.checked=false;msg('1回の反映は300件までです');return}selection.set(item.id,{id:item.id})}else selection.delete(item.id);updateApply()};label.append(check,make('span','','この価格を反映'));card.append(label);
-   const compare=make('div','maintCompare');for(const [name,value] of [['登録単価',r[3]],['公式取得価格',item.price]]){const col=make('div');col.append(make('small','muted',name),make('strong','',fmt(value)));compare.append(col)}card.append(compare,make('span',item.delta>0?'maintUp':'maintDown',(item.delta>0?'+':'−')+'¥'+Math.abs(item.delta).toLocaleString('ja-JP')),link(item.source||r[4]),make('small','muted','税込・税別、料金期間をリンク先で確認してから選択してください。'))
+   card.append(make('small','muted','採用する価格をタップしてください。'));
+   const compare=make('div','maintCompare maintCompareChoices');
+   const old=choiceCard('maintPriceChoice',[make('small','muted','現在の登録単価'),make('strong','',fmt(r[3]))],()=>{selection.delete(item.id);update()});
+   const next=choiceCard('maintPriceChoice',[make('small','muted','公式取得価格'),make('strong','',fmt(item.price))],()=>{
+    if(selection.has(item.id))selection.delete(item.id);
+    else{if(selection.size>=300){msg('1回の反映は300件までです');return}selection.set(item.id,{id:item.id})}
+    update();
+   });
+   function update(){const active=selection.has(item.id);choiceStyle(old,false,active?'タップして維持':'維持（変更なし）');old.setAttribute('aria-pressed',String(!active));choiceStyle(next,active,active?'反映する価格':'タップして採用');updateApply()}
+   compare.append(old,next);card.append(compare,make('span',item.delta>0?'maintUp':'maintDown',(item.delta>0?'+':'−')+'¥'+Math.abs(item.delta).toLocaleString('ja-JP')),link(item.source||r[4]),make('small','muted','税込・税別、料金期間をリンク先で確認してから選択してください。'));update()
   }
   return card
  }
