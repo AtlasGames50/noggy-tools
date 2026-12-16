@@ -49,6 +49,29 @@ window.NoggyReceipts=(()=>{
  }
  function saveBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
  function safeName(n){return String(n||'receipt').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').slice(0,100)}
+ function correctionTools(img,ref){
+  const detail=document.createElement('details');detail.className='receiptCorrection';
+  const summary=document.createElement('summary');summary.textContent='表示補正・トリミング';detail.append(summary);
+  const canvas=document.createElement('canvas');canvas.setAttribute('aria-label','補正後の領収書');canvas.hidden=true;
+  const controls=document.createElement('div');controls.className='receiptCropFields';
+  const values={top:0,right:0,bottom:0,left:0};let turn=0;
+  function redraw(){
+   if(!img.naturalWidth)return;
+   const w=img.naturalWidth,h=img.naturalHeight,sw=Math.max(1,Math.round(w*(100-values.left-values.right)/100)),sh=Math.max(1,Math.round(h*(100-values.top-values.bottom)/100)),scale=Math.min(1,2200/Math.max(sw,sh)),dw=Math.round(sw*scale),dh=Math.round(sh*scale);
+   canvas.width=turn%2?dh:dw;canvas.height=turn%2?dw:dh;
+   const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(turn*Math.PI/2);ctx.drawImage(img,Math.round(w*values.left/100),Math.round(h*values.top/100),sw,sh,-dw/2,-dh/2,dw,dh);canvas.hidden=false;
+  }
+  for(const [key,label] of [['top','上'],['right','右'],['bottom','下'],['left','左']]){
+   const box=document.createElement('label'),input=document.createElement('input');input.type='range';input.min=0;input.max=40;input.value=0;input.setAttribute('aria-label',label+'の切り取り割合');box.append(label,input);input.oninput=()=>{values[key]=Number(input.value);redraw()};controls.append(box)
+  }
+  const actions=document.createElement('div');actions.className='receiptActions';
+  const rotate=document.createElement('button');rotate.type='button';rotate.className='quiet';rotate.textContent='90°回転';rotate.onclick=()=>{turn=(turn+1)%4;redraw()};
+  const save=document.createElement('button');save.type='button';save.className='primary';save.textContent='補正画像を保存';save.onclick=()=>{if(!canvas.hidden)canvas.toBlob(blob=>{if(blob)saveBlob(blob,safeName(ref.name).replace(/\.[^.]+$/,'')+'-補正.jpg')},'image/jpeg',.94)};
+  actions.append(rotate,save);detail.append(controls,canvas,actions);
+  const note=document.createElement('small');note.textContent='補正は閲覧・別ファイル出力用です。登録した原本は変更しません。';detail.append(note);
+  detail.addEventListener('toggle',()=>{if(detail.open)redraw()});img.addEventListener('load',()=>{if(detail.open)redraw()});
+  return detail;
+ }
  async function open(r){
   const blob=await getBlob(r),d=document.createElement('dialog');d.className='receiptViewer';d.setAttribute('aria-label','領収書');
   const title=document.createElement('strong');title.textContent=r.name;
@@ -56,7 +79,7 @@ window.NoggyReceipts=(()=>{
   const close=document.createElement('button');close.className='quiet';close.textContent='閉じる';close.onclick=()=>d.close();
   const save=document.createElement('button');save.className='primary';save.textContent='原本を保存';save.onclick=()=>saveBlob(blob,safeName(r.name).replace(/\.[^.]+$/,'')+'.'+r.ext);controls.append(save,close);
   const url=URL.createObjectURL(blob);d.append(title);
-  if(r.type.startsWith('image/')){const img=document.createElement('img');img.src=url;img.alt='領収書の原本';img.onerror=()=>{img.replaceWith(document.createTextNode('画像を表示できません。「原本を保存」で確認してください。'))};d.append(img)}
+  if(r.type.startsWith('image/')){const img=document.createElement('img');img.src=url;img.alt='領収書の原本';img.onerror=()=>{img.replaceWith(document.createTextNode('画像を表示できません。「原本を保存」で確認してください。'))};d.append(img,correctionTools(img,r))}
   else {const p=document.createElement('p');p.textContent='PDF原本を保存して確認できます。';d.append(p)}
   d.append(controls);document.body.append(d);d.addEventListener('close',()=>{URL.revokeObjectURL(url);d.remove()},{once:true});d.showModal();
  }
