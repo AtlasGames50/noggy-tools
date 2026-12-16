@@ -2,13 +2,25 @@ import {DOCUMENTS,canonical} from './sync-core.mjs?v=91';
 import {createSyncEngine,labels} from './sync-engine.mjs?v=91';
 const URL='https://xadcwkfnzarvqkzfnwsc.supabase.co';
 const KEY="sb_publishable_adwN56q49NM7DiauEM0MrA_EuUt6Kt_";
-const SDK_URL='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0';
+const SDK_URL='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0'; // fixed dependency version
 const META='noggy-device-sync-meta-v1';
 const same=(a,b)=>canonical(a)===canonical(b);
+const instance=crypto.randomUUID(),peers=new Map();
+const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('noggy-tools-sharing-presence-v1'):null;
+if(channel){
+ channel.onmessage=e=>{const p=e.data;if(!p||p.id===instance||typeof p.id!=='string')return;
+ if(p.kind==='bye'){peers.delete(p.id);return}
+ peers.set(p.id,Date.now());if(p.kind==='hello')channel.postMessage({kind:'alive',id:instance})
+ };
+ channel.postMessage({kind:'hello',id:instance});
+ setInterval(()=>channel.postMessage({kind:'alive',id:instance}),3000);
+ window.addEventListener('pagehide',()=>channel.postMessage({kind:'bye',id:instance}));
+}
+function peerActive(){for(const [id,t] of peers){if(Date.now()-t>12000)peers.delete(id)}return peers.size>0}
 const byId=id=>document.getElementById(id);
 const adapter=()=>window.NoggySyncStorage;
 let meta,client,engine,initializing=false,running=false,lastActivity=Date.now(),sdkPromise;
-const info=(s)=>{byId('syncStatus').textContent=s;byId('syncButton').title=s;byId('syncButton').setAttribute('aria-label','端末間共有：'+s);byId('syncButton').dataset.status=s};
+const info=(s)=>{byId('syncStatus').textContent=s;byId('syncButton').textContent=({'同期完了':'同期済','同期中':'同期中','オフライン':'未送信','同期確認':'要確認','反映待ち':'反映待ち','同期待ち':'同期待ち'})[s]||'共有';byId('syncButton').title=s;byId('syncButton').setAttribute('aria-label','端末間共有：'+s);byId('syncButton').dataset.status=s};
 for(const event of ['pointerdown','keydown','input','touchstart'])document.addEventListener(event,()=>lastActivity=Date.now(),{capture:true,passive:true});
 function canApply(force=false){return document.visibilityState==='visible'&&adapter()?.ready()&&!document.querySelector('dialog[open]')&&!window.NoggyFlick?.isOpen()&&!document.activeElement?.matches('input,textarea,select,[contenteditable=true]')&&(force||Date.now()-lastActivity>3000)}
 async function capture(){
@@ -29,7 +41,7 @@ async function writeLocal(key,value){
 async function backup(value){await adapter().write('noggy-sync-backup-'+crypto.randomUUID(),{at:new Date().toISOString(),owner:meta?.owner||'',...value})}
 const store={capture,backup,saveMeta:v=>adapter().write(META,v),
  async applyIfIdle(pulls,ack){
-  if(!canApply())return false;
+  if(!canApply()||peerActive())return false;
   const oldInert=document.body.inert;document.body.inert=true;
   let reloading=false,originals=null,written=[];
   try{
@@ -98,7 +110,8 @@ async function tick(choice=null){
  if(running||!meta?.enabled||!adapter()?.ready())return;
  if(!navigator.onLine){info('オフライン');return}
  if(document.visibilityState!=='visible')return;
- if(!navigator.locks){info('共有未対応');return}
+ if(!navigator.locks||!channel){info('共有未対応');return}
+ if(peerActive()){info('別画面を閉じてください');return}
  running=true;info('同期中');
  try{
   await navigator.locks.request('noggy-device-sync-cycle',{ifAvailable:true},async lock=>{
@@ -135,6 +148,7 @@ byId('syncLogin').onsubmit=async e=>{
   const owner=await authorize();
   if(meta.owner&&meta.owner!==owner){await c.auth.signOut({scope:'local'});throw Error('別の共有アカウントへの切り替えはできません')}
   if(!meta.owner){
+   if(peerActive())throw Error('Noggy Toolsの別画面を閉じてから共有してください');
    if(!confirm('この端末のOrder・リスト・請求書・人件費・経費管理のデータを、ログインした本人専用の共有DBに保存しますか？ 異なる内容は自動上書きしません。')){await c.auth.signOut({scope:'local'});return}
    await backup({reason:'first-link',documents:await capture()});
   }
