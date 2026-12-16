@@ -330,3 +330,48 @@ header .reloadApp{width:36px;height:36px;flex:0 0 36px;border:1px solid #c5d9d0;
 /* Device sharing status: keep the header within narrow iPhone widths. */
 header #syncButton{font-size:11px;padding:7px 5px;flex:none;white-space:nowrap;min-height:32px}header #syncButton[data-status="同期完了"]{color:var(--accent)}header #syncButton[data-status="同期確認"]{color:#a75e21}@media(max-width:390px){header .brand{font-size:16px}header #syncButton{font-size:10px;padding:6px 4px}}@media(max-width:340px){header .brandIcon{display:none}}
 #syncDialog input{box-sizing:border-box;margin-top:4px;padding:10px;font-size:16px}#syncDialog label{display:block}#syncDialog #syncStatus{font-size:12px;overflow-wrap:anywhere}#syncConflicts button{margin:3px}
+
+/* v93: equipment update — compact, contextual actions. */
+.remoteUpdateContent{padding:16px;display:flex;flex-direction:column;gap:12px;align-items:stretch}
+.ruPageHeading{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.remoteUpdateContent .ruPageHeading h1{margin:0}
+.ruPageHeading #ruCatalogCount{font-size:12px;white-space:nowrap}
+.remoteUpdateContent .remoteUpdateCard{margin:0;padding:16px;border-radius:14px;flex:none}
+.remoteUpdateContent [hidden]{display:none!important}
+.remoteUpdateContent svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.remoteUpdateContent summary{list-style:none;cursor:pointer;user-select:none}
+.remoteUpdateContent summary::-webkit-details-marker{display:none}
+.ruConnectionSummary{display:flex;align-items:center;gap:12px;min-height:44px}
+.ruIconTile{width:42px;height:42px;border-radius:12px;background:#e6f0e9;color:#427b68;display:grid;place-items:center;flex:none}
+.ruIconTile svg{width:23px;height:23px}
+.ruConnectionLabel{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.ruConnectionLabel strong{font-size:16px}
+.ruConnectionLabel #ruConnection{font-size:12px;font-weight:650;color:#82673d}
+.ruConnectionLabel #ruConnection.ruOnline{color:#276d52}
+.ruSummaryHint{font-size:12px;color:#648076;white-space:nowrap}
+.ruChevron{display:grid;place-items:center;transition:transform .15s;color:#688478;flex:none}
+.ruDisclosure[open]>summary .ruChevron,.ruSubDisclosure[open]>summary .ruChevron{transform:rotate(180deg)}
+.ruDisclosureBody{border-top:1px solid #e2eae5;margin-top:14px;padding-top:10px;display:grid;gap:10px}
+.ruDisclosureBody p,.ruDisclosureBody label,.remoteUpdateCard .ruDisclosureBody button{margin:0}
+.ruDisclosureBody #ruDetails:empty{display:none}
+.remoteUpdateCard .ruGrid{gap:10px}
+.remoteUpdateCard .ruGrid button{min-height:48px;border-radius:11px;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 8px}
+.remoteUpdateCard .ruMainActions{margin-top:12px}
+.remoteUpdateCard .ruMainActions button{flex-direction:column;gap:7px;min-height:76px;font-size:14px;line-height:1.3}
+.ruMainActions svg{width:24px;height:24px}
+.remoteUpdateCard .ruFullButton{min-height:48px;border-radius:11px}
+.ruSubDisclosure{border-top:1px solid #e2eae5;margin-top:14px;padding-top:3px}
+.ruSubDisclosure summary{display:flex;align-items:center;gap:9px;min-height:46px;color:#456c5d;font-size:14px;font-weight:650}
+.ruSubDisclosure summary>span:nth-child(2){flex:1}
+.ruSubDisclosure[open]>.ruGrid{margin:2px 0 6px}
+.remoteUpdateCard .ruSingle{grid-template-columns:minmax(0,1fr)}
+.ruJobSummary{display:flex;align-items:center;gap:12px;margin-top:14px}
+.ruJob .ruJobSummary #ruJobTitle{margin:0;font-size:15px;line-height:1.5}
+.ruJob[data-state=running] .ruJobIcon{background:#f2e5c8;color:#9a6c28}
+.ruJob[data-state=failed] .ruJobIcon{background:#f1d5d5;color:#a93939}
+.ruJob[data-state=success] .ruJobIcon{background:#d3eadb;color:#286e50}
+.ruJob #ruJobActions{margin-top:12px}
+.ruJob #ruJobText{border-top:1px solid currentColor;padding-top:10px;margin-top:14px;margin-bottom:0;max-height:44vh;overflow:auto}
+@media(min-width:700px){.remoteUpdateContent{padding:20px;gap:14px}.remoteUpdateContent .remoteUpdateCard{padding:20px}.remoteUpdateCard .ruMainActions button{min-height:88px}}
+@media(max-width:360px){.remoteUpdateContent{padding:10px}.remoteUpdateContent .remoteUpdateCard{padding:12px}.ruConnectionSummary{gap:8px}.ruSummaryHint{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.ruChevron{transition:none}}
