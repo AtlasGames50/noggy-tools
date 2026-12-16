@@ -492,3 +492,18 @@ dialog.maintDialog{width:min(96vw,760px);max-width:96vw;max-height:92dvh;overflo
 .maintWarning,.maintUp{color:#a34a44;font-size:12px;margin:0}.maintDown{color:#276d52;font-size:12px}
 .maintCompare{display:grid;grid-template-columns:1fr 1fr;gap:8px}.maintCompare>div{background:var(--bg);padding:9px;border-radius:9px;display:grid;gap:4px;min-width:0}.maintCompare strong{font-size:17px}
 .maintFooter{position:sticky;bottom:-14px;background:#f3f6fa;padding:8px 0;border-top:1px solid var(--line)}.maintFooter span{font-size:12px;white-space:nowrap}.maintFooter button{flex:1}
+
+/* v99: keep product preview within maintenance and preserve the underlying list. */
+dialog.maintProductViewer{box-sizing:border-box;width:min(98vw,1040px);max-width:98vw;height:94dvh;max-height:94dvh;padding:12px;gap:8px;border-radius:14px;background:#f3f6fa;overflow:hidden;color:var(--ink)}
+dialog.maintProductViewer[open]{display:flex;flex-direction:column}
+.maintProductViewer::backdrop{background:#162b4360}
+.maintProductHead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+.maintProductHeading{display:grid;gap:3px;min-width:0}.maintProductHeading strong{font-size:16px}.maintProductHeading small{font-size:12px;overflow-wrap:anywhere}
+.maintProductClose{min-width:44px;min-height:44px;font-size:24px;line-height:1}
+.maintProductNotice{font-size:12px;line-height:1.5;margin:0;color:var(--muted);flex:none}
+.maintProductFrame{flex:1;min-height:0;width:100%;border:1px solid var(--line);border-radius:10px;background:white}
+.maintProductFoot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;flex:none}
+.maintProductFoot button,.maintProductExternal{min-height:44px;padding:8px 6px;box-sizing:border-box;text-align:center;white-space:normal;font-size:13px;line-height:1.4}
+.maintProductExternal{display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:9px}
+button.maintLink{justify-self:start;min-height:36px;padding:7px 10px;border-radius:8px;font-size:12px}
+@media(max-width:600px){dialog.maintProductViewer{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom))}}
