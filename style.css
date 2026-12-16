@@ -469,3 +469,26 @@ dialog.scanDialog{width:min(96vw,760px);max-width:96vw;max-height:94dvh;padding:
 .scanControls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex:none}
 .scanControls button{min-height:46px;padding:10px 6px;font-size:13px;white-space:normal}
 @media(max-height:500px){.scanStage video,.scanStage canvas{max-height:44dvh}}
+
+/* v98 catalog maintenance */
+.maintCard #ruMaintenanceNote{margin:10px 0 0;font-size:12px;line-height:1.5}
+dialog.maintDialog{width:min(96vw,760px);max-width:96vw;max-height:92dvh;overflow:auto;padding:14px;gap:12px;background:#f3f6fa;border-radius:16px}
+.maintHead,.maintFilters,.maintFooter,.maintPager{display:flex;align-items:center;justify-content:space-between;gap:9px;flex:none}
+.maintHead h2{margin:0;font-size:17px}.maintHead button,.maintFilters button,.maintFooter button,.maintPager button{min-height:44px}
+.maintFilters label{flex:1;min-width:0;display:grid;gap:4px;font-size:12px;color:var(--muted)}
+.maintFilters select{width:100%;min-width:0}.maintFilters button{align-self:end}
+#maintStatus{margin:0;line-height:1.5;font-size:12px;overflow-wrap:anywhere}
+.maintSummary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.maintMetric{display:grid;gap:5px;background:white;border:1px solid var(--line);border-radius:10px;text-align:center;padding:10px 4px}
+.maintMetric small{font-size:11px;color:var(--muted)}.maintMetric strong{font-size:19px;color:var(--accent)}
+.maintViewTabs{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.maintList{display:grid;gap:9px;min-width:0}.maintList>p{font-size:12px;margin:0;line-height:1.6}
+.maintItem{background:#fff;border:1px solid var(--line);padding:12px;border-radius:12px;display:grid;gap:8px;min-width:0;overflow-wrap:anywhere}
+.maintItem>strong{font-size:15px}.maintPrice{font-weight:650;color:var(--accent)}
+.maintOption{display:grid;gap:5px;padding:8px 0;border-top:1px solid var(--line)}
+.maintOption label,.maintChoose{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.maintOption label div{display:grid;gap:4px;min-width:0}.maintOption input,.maintChoose input{width:20px;height:20px;flex:none;accent-color:var(--accent)}
+.maintURL{font-size:11px;color:var(--muted);overflow-wrap:anywhere}.maintLink{font-size:12px;color:var(--accent)}
+.maintWarning,.maintUp{color:#a34a44;font-size:12px;margin:0}.maintDown{color:#276d52;font-size:12px}
+.maintCompare{display:grid;grid-template-columns:1fr 1fr;gap:8px}.maintCompare>div{background:var(--bg);padding:9px;border-radius:9px;display:grid;gap:4px;min-width:0}.maintCompare strong{font-size:17px}
+.maintFooter{position:sticky;bottom:-14px;background:#f3f6fa;padding:8px 0;border-top:1px solid var(--line)}.maintFooter span{font-size:12px;white-space:nowrap}.maintFooter button{flex:1}
