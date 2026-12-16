@@ -34,7 +34,13 @@ drop policy if exists noggy_read_own on public.noggy_document_versions;
 create policy noggy_read_own on public.noggy_document_versions for select to authenticated
   using ((select auth.uid()) = owner_id);
 -- Writes only via compare-and-swap. Never accept an owner_id from the client.
-create or replace function public.noggy_save_document(
+create schema if not exists noggy_private;
+revoke all on schema noggy_private from public, anon, authenticated;
+grant usage on schema noggy_private to authenticated;
+create table noggy_private.allowed_users (user_id uuid primary key references auth.users(id) on delete cascade);
+alter table noggy_private.allowed_users enable row level security;
+revoke all on noggy_private.allowed_users from public, anon, authenticated;
+create or replace function noggy_private.noggy_save_document(
   p_key text, p_expected_version bigint, p_payload jsonb, p_device_id uuid
 ) returns jsonb
 language plpgsql security definer set search_path = ''
@@ -43,7 +49,7 @@ declare
   uid uuid := auth.uid();
   doc public.noggy_documents%rowtype;
 begin
-  if uid is null then raise exception 'authentication required' using errcode='42501'; end if;
+  if uid is null or not exists(select 1 from noggy_private.allowed_users where user_id=uid) then raise exception 'account not authorized' using errcode='42501'; end if;
   if p_key is null or p_key not in ('order.draft','equipment.list','equipment.history','invoice.draft',
     'invoice.profile','invoice.history','labor.state','expense.state')
     or p_expected_version is null or p_expected_version < 0 or p_device_id is null
@@ -70,6 +76,11 @@ begin
   return jsonb_build_object('status','conflict','document',case when found then to_jsonb(doc) else null end);
 end;
 $$;
+revoke all on function noggy_private.noggy_save_document(text,bigint,jsonb,uuid) from public, anon, authenticated;
+grant execute on function noggy_private.noggy_save_document(text,bigint,jsonb,uuid) to authenticated;
+create or replace function public.noggy_save_document(p_key text,p_expected_version bigint,p_payload jsonb,p_device_id uuid)
+returns jsonb language sql security invoker set search_path = ''
+as $ select noggy_private.noggy_save_document(p_key,p_expected_version,p_payload,p_device_id) $;
 revoke all on function public.noggy_save_document(text,bigint,jsonb,uuid) from public, anon, authenticated;
 grant execute on function public.noggy_save_document(text,bigint,jsonb,uuid) to authenticated;
 commit;
