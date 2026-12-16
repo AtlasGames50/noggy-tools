@@ -9,24 +9,33 @@ const pushLabels={pending:'通知送信中',sent:'通知サービス受付済み
 function validate(s){try{const u=new URL(s.trim());if(u.protocol!=='https:'||!/^([a-z0-9-]+\.)+ts\.net$/.test(u.hostname)||u.port||u.username||u.password||u.search||u.hash||!['/','/health'].includes(u.pathname))return '';return u.origin}catch{return ''}}
 try{origin=validate(localStorage.getItem(KEY)||'');const auth=JSON.parse(sessionStorage.getItem(AUTH)||'null');if(auth&&auth.origin===origin&&typeof auth.token==='string')token=auth.token}catch{}
 function sessionSave(){try{if(token)sessionStorage.setItem(AUTH,JSON.stringify({origin,token}));else sessionStorage.removeItem(AUTH)}catch{}}
-function status(message,ok=false){el('ruConnection').textContent=message;el('ruConnection').classList.toggle('ruOnline',ok)}
+function status(message,ok=false){const changed=el('ruConnection').textContent!==message;el('ruConnection').textContent=message;el('ruConnection').classList.toggle('ruOnline',ok);el('ruConnectionPanel').dataset.connected=String(ok);if(changed&&!ok)el('ruConnectionPanel').open=true;if(changed&&ok)el('ruConnectionPanel').open=false}
 function supported(){return 'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window}
 function standalone(){return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches}
 function render(){
  el('remoteUpdateAddress').textContent=origin||'接続先未設定';
  const pending=needsJobSync();const busy=job?.state==='running'||syncing;
+ const count=window.NoggyDB?.info().count||0;el('ruCatalogCount').textContent=[Object.keys(companies).length?Object.keys(companies).length+'社':'',count?count.toLocaleString('ja-JP')+'件':''].filter(Boolean).join('・');
  for(const b of buttons)b.disabled=!ready||loading||busy||(['all','company'].includes(b.dataset.ruAction)&&(!writes||!catalogReady||pending))||(['audit','company'].includes(b.dataset.ruAction)&&!el('ruCompany').value)||(!pandaAuto&&(b.dataset.ruAction==='all'||(b.dataset.ruAction==='company'&&el('ruCompany').value==='panda')));
  const pandaCan=ready&&writes&&catalogReady&&pandaAuto&&pandaControl&&!loading&&!busy&&!pending;
- if(el('ruPandaRepair'))el('ruPandaRepair').disabled=!pandaCan||!pandaRepair||['all','all22'].includes(pandaResume?.action);
- if(el('ruPandaNew'))el('ruPandaNew').disabled=!pandaCan;
- if(el('ruPandaResume')){el('ruPandaResume').disabled=!pandaCan||!pandaResume;el('ruPandaResume').textContent=pandaResume?.action==='all'?'全社一括更新を途中再開':'PANDA途中再開';}
- if(el('ruPandaPause'))el('ruPandaPause').disabled=!authenticated||!pandaPause||loading||job?.state!=='running';
+ const pandaSelected=ready&&el('ruCompany').value==='panda';
+ el('ruPandaPanel').hidden=!pandaSelected;
+ if(!pandaSelected)el('ruPandaPanel').open=false;
+ el('ruPandaRepair').disabled=!pandaCan||!pandaRepair||['all','all22'].includes(pandaResume?.action);
+ const showResume=authenticated&&!!pandaResume&&!busy;
+ const showPause=authenticated&&pandaPause&&job?.state==='running';
+ el('ruPandaResume').hidden=!showResume;
+ el('ruPandaResume').disabled=!pandaCan||!pandaResume;
+ el('ruPandaResumeLabel').textContent=['all','all22'].includes(pandaResume?.action)?'一括更新を途中再開':'PANDA途中再開';
+ el('ruPandaPause').hidden=!showPause;
+ el('ruPandaPause').disabled=!showPause||loading||!job?.id;
+ el('ruJobActions').hidden=!showResume&&!showPause;
  el('ruCompany').disabled=!ready||loading||busy;
  el('ruAuth').disabled=!origin||loading||busy;
  el('ruRotateCode').disabled=!authenticated||!token||!codeRotation||loading||busy;
  el('ruDisconnect').disabled=!token||loading;
  el('remoteUpdateSetup').disabled=loading||busy;
- el('ruAll').textContent=Object.keys(companies).length?'全'+Object.keys(companies).length+'社一括更新':'全社一括更新';
+ el('ruAllLabel').textContent=Object.keys(companies).length?'全'+Object.keys(companies).length+'社一括更新':'全社一括更新';
  if(!supported()||!standalone())el('ruPushStatus').textContent='通知：ホーム画面に追加したNoggy Toolsで利用できます。';
  else if(Notification.permission==='denied')el('ruPushStatus').textContent='通知：OS設定で許可が必要です。';
  else if(push.error)el('ruPushStatus').textContent='通知：'+push.error;
@@ -35,7 +44,7 @@ function render(){
  const state=syncing?'running':pending?(syncError?'failed':'running'):(job?.state||'idle');
  el('ruJobCard').dataset.state=state;
  el('ruSpinner').hidden=state!=='running';
- el('ruJobTitle').textContent=syncing?'端末DB同期中':pending?(syncError?'機材一覧更新済み／DB同期未完了':'機材一覧更新済み／DB同期待ち'):job?.state==='success'&&writeJob(job)?'機材一覧・端末DB更新完了':(({idle:'未実行',running:'実行中',success:'実行成功／終了コード 0',failed:'実行失敗／Macログ確認',paused:'PANDA一時停止／途中再開できます'})[state]||'状態不明');
+ el('ruJobTitle').textContent=syncing?'端末DB同期中':pending?(syncError?'機材一覧更新済み／DB同期未完了':'機材一覧更新済み／DB同期待ち'):job?.state==='success'&&writeJob(job)?'機材一覧・端末DB更新完了':(({idle:'更新待機中',running:'実行中',success:'実行成功／終了コード 0',failed:'実行失敗／Macログ確認',paused:'PANDA一時停止／途中再開できます'})[state]||'状態不明');
  if(job){const j=job;el('ruJobText').textContent=[
  j.action?[labels[j.action]||j.action,companies[j.company]||j.company].filter(Boolean).join(' '):'',
  j.started?'開始 '+j.started:'',j.finished?'終了 '+j.finished:'',
@@ -43,6 +52,7 @@ function render(){
  ...(Array.isArray(j.messages)?j.messages:[]),j.log_file?'Macログ: '+j.log_file:'',
  j.notification?pushLabels[j.notification]||'通知状態不明':'', pending&&syncError?'DB同期：'+syncError+'（自動再試行）':'', !pending&&writeJob(j)&&j.state==='success'?'端末DB：'+(window.NoggyDB?.info().count||0).toLocaleString('ja-JP')+'件保存済み':''
  ].filter(Boolean).join('\n')}else el('ruJobText').textContent='';
+ el('ruJobText').hidden=!el('ruJobText').textContent;
 }
 async function api(path,body,timeout=12000){
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeout);
@@ -106,7 +116,6 @@ async function startPanda(action,mode){
  try{await api('/api/start',{action,company,confirmed:true,mode});job={state:'running',action,company,started:new Date().toISOString(),messages:[]};pandaPause=false;render();await poll()}catch(e){alert('開始を確認できません：'+e.message+'。再実行前に状況を確認してください。');await poll()}finally{loading=false;render()}
 }
 if(el('ruPandaRepair'))el('ruPandaRepair').onclick=()=>startPanda('company','repair');
-if(el('ruPandaNew'))el('ruPandaNew').onclick=()=>startPanda('company','new');
 if(el('ruPandaResume'))el('ruPandaResume').onclick=()=>{if(pandaResume)startPanda(pandaResume.action==='panda'?'company':pandaResume.action,'resume')};
 if(el('ruPandaPause'))el('ruPandaPause').onclick=async()=>{if(!authenticated||!pandaPause||loading||!job?.id)return;loading=true;render();try{await api('/api/panda/pause',{id:job.id});pandaPause=false;await poll()}catch(e){alert('一時停止：'+e.message);await poll()}finally{loading=false;render()}};
 for(const b of buttons)b.onclick=async()=>{const action=b.dataset.ruAction,company=el('ruCompany').value,w=['all','company'].includes(action);
@@ -137,5 +146,6 @@ document.querySelector('[data-tab="4"]')?.addEventListener('click',poll);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='noggy-open-update')document.querySelector('[data-tab="4"]')?.click()});
 if(new URL(location.href).searchParams.get('page')==='update')document.querySelector('[data-tab="4"]')?.click();
+el('ruConnectionPanel').open=!origin||!token;
 setInterval(()=>{if(token||!page.hidden||job?.state==='running')poll()},2500);render();if(token||!page.hidden)poll()
 })();
