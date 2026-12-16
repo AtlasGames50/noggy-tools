@@ -42,7 +42,16 @@ window.NoggyScanner=(()=>{
    function capture(norm){
     if(capturing||closed||!v.videoWidth)return;
     capturing=true;source=frame(v);stop();
-    try{points=detect(source)||norm?.map(q=>({x:Math.min(source.width-1,q.x*source.width),y:Math.min(source.height-1,q.y*source.height)}))||rect(source.width,source.height);review()}catch(e){finish(null,e)}
+    try{
+     const found=detect(source)||norm?.map(q=>({x:Math.min(source.width-1,q.x*source.width),y:Math.min(source.height-1,q.y*source.height)}));
+     points=found||rect(source.width,source.height);
+     if(found&&math().valid(points,source.width,source.height)){try{result(correctedCanvas());return}catch{}}
+     review()
+    }catch(e){finish(null,e)}
+   }
+   function correctedCanvas(){
+    const w=source.width,h=source.height,ctx=source.getContext('2d',{willReadFrequently:true}),r=math().rectify(ctx.getImageData(0,0,w,h).data,w,h,points),out=canvas();
+    out.width=r.width;out.height=r.height;const oc=out.getContext('2d'),img=oc.createImageData(r.width,r.height);img.data.set(r.data);oc.putImageData(img,0,0);return out
    }
    function review(){
     const w=source.width,h=source.height;const preview=canvas(),scale=Math.min(1,1000/Math.max(w,h));preview.width=Math.round(w*scale);preview.height=Math.round(h*scale);preview.className='scanReview';
@@ -52,7 +61,7 @@ window.NoggyScanner=(()=>{
     preview.onpointerdown=e=>{const p=xy(e);drag=points.reduce((i,q,j)=>Math.hypot(q.x-p.x,q.y-p.y)<Math.hypot(points[i].x-p.x,points[i].y-p.y)?j:i,0);preview.setPointerCapture(e.pointerId);e.preventDefault()};
     preview.onpointermove=e=>{if(drag<0)return;points[drag]=xy(e);redraw()};preview.onpointerup=preview.onpointercancel=()=>drag=-1;
     controls.append(button('撮り直す','quiet',start),button('スキャン結果を確認','primary',()=>{
-     try{const ctx=source.getContext('2d',{willReadFrequently:true}),r=math().rectify(ctx.getImageData(0,0,w,h).data,w,h,points),out=canvas();out.width=r.width;out.height=r.height;const oc=out.getContext('2d'),img=oc.createImageData(r.width,r.height);img.data.set(r.data);oc.putImageData(img,0,0);result(out)}catch(e){msg.textContent=e.message}
+     try{result(correctedCanvas())}catch(e){msg.textContent=e.message}
     }));redraw()
    }
    function result(out){
