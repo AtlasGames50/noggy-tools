@@ -86,8 +86,8 @@ window.NoggyMaintenanceAPI={
  state:()=>({supported:maintenance,connected:ready,writes,busy:loading||syncing||job?.state==='running'||needsJobSync(),job:job?{...job}:null,companies:{...companies}}),
  async start(request){
   if(!maintenance||!ready||loading||syncing||job?.state==='running'||needsJobSync())throw Error('Mac接続または更新状況を確認してください');
-  if(request.kind==='apply'&&!writes)throw Error('Mac側の更新許可が必要です');
-  loading=true;render();try{const result=await api('/api/maintenance/start',request);if(!/^[a-f0-9]{24}$/.test(result.id))throw Error('開始IDを取得できません');job={id:result.id,state:'running',action:'maintenance_'+request.kind,company:request.company||null,started:new Date().toISOString(),messages:[]};return result}finally{loading=false;render();poll()}
+  if(['apply','restore'].includes(request.kind)&&!writes)throw Error('Mac側の更新許可が必要です');
+  loading=true;render();try{const result=await api('/api/maintenance/start',request);if(!/^[a-f0-9]{24}$/.test(result.id))throw Error('開始IDを取得できません');job={id:result.id,state:'running',action:request.kind==='restore'?'maintenance_apply':'maintenance_'+request.kind,company:request.company||null,started:new Date().toISOString(),messages:[]};return result}finally{loading=false;render();poll()}
  },
  result:(id,page=0,view='items')=>{if(!maintenance||!ready)throw Error('Mac接続を確認してください');return api('/api/maintenance/result?job='+encodeURIComponent(id)+'&page='+page+'&view='+view,undefined,30000)}
 };
