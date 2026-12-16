@@ -456,3 +456,16 @@ dialog::backdrop{background:#20365055}
 .receiptViewer .receiptActions{flex:none}
 
 .receiptCorrection{border:1px solid var(--line);border-radius:10px;padding:9px;background:var(--bg)}.receiptCorrection summary{cursor:pointer;font-weight:650;color:var(--accent)}.receiptCropFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0}.receiptCropFields label{display:flex;align-items:center;gap:6px;font-size:12px}.receiptCropFields input{min-width:0;width:100%;accent-color:var(--accent)}.receiptCorrection canvas{display:block;max-width:100%;max-height:45dvh;object-fit:contain;margin:8px auto}.receiptCorrection small{display:block;margin-top:8px;line-height:1.5}
+
+/* v97 live document scanner */
+dialog.scanDialog{width:min(96vw,760px);max-width:96vw;max-height:94dvh;padding:12px;gap:12px;border-radius:16px;background:#f3f6fa;overflow:auto}
+.scanHead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}.scanHead h2{font-size:16px;color:var(--ink)}
+.scanHead button{min-height:42px}.scanMessage{margin:0;color:var(--muted);font-size:13px;line-height:1.5;flex:none}
+.scanStage{position:relative;background:#142538;border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:100px;flex:none}
+.scanStage video,.scanStage canvas{display:block;max-width:100%;max-height:60dvh;width:auto;height:auto;object-fit:contain}
+.scanStage video{width:100%;height:auto;max-height:60dvh}
+.scanStage canvas.scanOverlay{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:contain;pointer-events:none}
+.scanStage canvas.scanReview{touch-action:none;user-select:none;-webkit-user-select:none}
+.scanControls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex:none}
+.scanControls button{min-height:46px;padding:10px 6px;font-size:13px;white-space:normal}
+@media(max-height:500px){.scanStage video,.scanStage canvas{max-height:44dvh}}
