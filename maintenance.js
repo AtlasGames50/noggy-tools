@@ -58,16 +58,16 @@ window.NoggyMaintenance=(()=>{
    const r=item.values;card.append(make('small','muted',r[0]+' ・ '+r[1]),make('strong','',r[2]));
    if(view==='unknown'){card.append(make('div','maintPrice',fmt(r[3])),make('p','maintWarning',item.reason),link(r[4]));return card}
    const label=make('label','maintChoose'),check=make('input');check.type='checkbox';check.checked=selection.has(item.id);check.onchange=()=>{if(check.checked){if(selection.size>=300){check.checked=false;msg('1回の反映は300件までです');return}selection.set(item.id,{id:item.id})}else selection.delete(item.id);updateApply()};label.append(check,make('span','','この価格を反映'));card.append(label);
-   const compare=make('div','maintCompare');for(const [name,value] of [['登録単価',r[3]],['公式取得単価',item.price]]){const col=make('div');col.append(make('small','muted',name),make('strong','',fmt(value)));compare.append(col)}card.append(compare,make('span',item.delta>0?'maintUp':'maintDown',(item.delta>0?'+':'−')+'¥'+Math.abs(item.delta).toLocaleString('ja-JP')),link(item.source||r[4]),make('small','muted','税込・税別、料金期間をリンク先で確認してから選択してください。'))
+   const compare=make('div','maintCompare');for(const [name,value] of [['登録単価',r[3]],['公式取得価格',item.price]]){const col=make('div');col.append(make('small','muted',name),make('strong','',fmt(value)));compare.append(col)}card.append(compare,make('span',item.delta>0?'maintUp':'maintDown',(item.delta>0?'+':'−')+'¥'+Math.abs(item.delta).toLocaleString('ja-JP')),link(item.source||r[4]),make('small','muted','税込・税別、料金期間をリンク先で確認してから選択してください。'))
   }
   return card
  }
  function renderResult(r){
   report=r;clear();
-  if(r.kind==='applied'){selection.clear();msg('反映完了：削除 '+r.deleted+'件・価格変更 '+r.prices+'件／機材一覧 '+r.count.toLocaleString('ja-JP')+'件。端末DBは自動更新されます。');el('maintList').append(make('p','muted','保持ルール登録・確認 '+(r.keep_rules||0)+'グループ／Macバックアップ：'+r.backup));refresh();return}
+  if(r.kind==='applied'){selection.clear();msg((r.restored?'復元完了':'反映完了：削除 '+r.deleted+'件・価格変更 '+r.prices+'件')+'／機材一覧 '+r.count.toLocaleString('ja-JP')+'件。端末DBは自動更新されます。');el('maintList').append(make('p','muted','保持ルール登録・確認 '+(r.keep_rules||0)+'グループ／Macバックアップ：'+r.backup));if(r.backup_id&&!r.restored){const restore=button('この変更を元に戻す','quiet',async()=>{if(state().busy||!state().writes||starting){msg('端末DBの同期完了を確認してから復元してください');return}if(!confirm('機材一覧・保持ルールが変更後と同じ場合のみ元に戻します。実行しますか？'))return;starting=true;refresh();try{const response=await api().start({kind:'restore',report_id:r.backup_id,confirmed:true});jobId=response.id;page=0;view='items';report=null;clear();load()}catch(err){msg(err.message)}finally{starting=false;refresh()}});el('maintList').append(restore)}refresh();return}
   showMetrics(r);
   msg('調査日時：'+new Date(r.created*1000).toLocaleString('ja-JP')+'／未選択の項目は変更しません。');
-  if(r.kind==='duplicates')el('maintList').append(make('p','muted','商品ID未確認のPANDAは統合対象外。異なる商品URLの掲載は後の公式更新で再追加される場合があります。'));
+  if(r.kind==='duplicates')el('maintList').append(make('p','muted','商品ID未確認のPANDAは統合対象外。URLが異なる場合は別商品でないか確認してください。異なるURLの掲載は後の公式更新で再追加される場合があります。'));
   if(r.kind==='prices')el('maintList').append(make('p','muted','既存の会社別公式取得プログラムでURL・機材名を照合。料金条件の不明なものは未確認です。'));
   if(!r.items?.length)el('maintList').append(make('p','muted','該当する項目はありません。'));
   else for(const item of r.items)el('maintList').append(drawItem(item,r.kind));
