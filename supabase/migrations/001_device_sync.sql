@@ -80,7 +80,7 @@ revoke all on function noggy_private.noggy_save_document(text,bigint,jsonb,uuid)
 grant execute on function noggy_private.noggy_save_document(text,bigint,jsonb,uuid) to authenticated;
 create or replace function public.noggy_save_document(p_key text,p_expected_version bigint,p_payload jsonb,p_device_id uuid)
 returns jsonb language sql security invoker set search_path = ''
-as $ select noggy_private.noggy_save_document(p_key,p_expected_version,p_payload,p_device_id) $;
+as $$ select noggy_private.noggy_save_document(p_key,p_expected_version,p_payload,p_device_id) $$;
 revoke all on function public.noggy_save_document(text,bigint,jsonb,uuid) from public, anon, authenticated;
 grant execute on function public.noggy_save_document(text,bigint,jsonb,uuid) to authenticated;
 commit;
