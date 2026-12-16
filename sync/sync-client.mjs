@@ -122,7 +122,10 @@ const api={authorize,async read(){
  return known.concat(full.data);
 },async write(key,version,payload,device){
  const c=await connect();
- if(key==='expense.state'&&window.NoggyReceipts)await window.NoggyReceipts.ensureCloud(c.storage.from('noggy-receipts'),meta.owner,payload,meta.bases[key]?.payload);
+ if(key==='expense.state'){
+  if(!window.NoggyReceipts&&['expenses','advances'].some(k=>payload?.[k]?.some(r=>r.receipts?.length)))throw Error('領収書機能を読み込めません。アプリを更新してください');
+  if(window.NoggyReceipts)await window.NoggyReceipts.ensureCloud(c.storage.from('noggy-receipts'),meta.owner,payload,meta.bases[key]?.payload);
+ }
  const {data,error}=await c.rpc('noggy_save_document',{p_key:key,p_expected_version:version,p_payload:payload,p_device_id:device});if(error)throw Error(error.message);return data;
 }};
 function showConflicts(){
