@@ -1,6 +1,6 @@
 'use strict';
 window.NoggyExpense=(()=>{
-const key='noggy-tools-accounting-v1',tabs=[['sales','売上記録'],['expenses','経費記録'],['advances','立替記録'],['summary','確定申告まとめ'],['master','マスタ']];
+const key='noggy-tools-accounting-v1',tabs=[['sales','売上記録'],['expenses','経費記録'],['advances','立替記録'],['summary','確定申告'],['master','マスタ']];
 const categoryDefaults=[['交通費',100],['交際費',100],['雑費',100],['通信費',80],['修繕費',100],['水道光熱費',80],['地代家賃',30],['広告費',null],['荷造運賃',null],['租税公課',null],['消耗品費',100],['工具器具備品',100]];
 const defaultMaster=()=>({categories:categoryDefaults.map(([name,rate])=>({name,rate:rate===null?'':String(rate)})),payments:['現金','クレジットカード','交通系ICカード','スマホ決済'],receipts:['銀行振込','現金手渡し'],contents:[]});
 const empty=()=>({sales:[],expenses:[],advances:[],master:defaultMaster()});
