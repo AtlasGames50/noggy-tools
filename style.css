@@ -563,3 +563,25 @@ button.maintLink{justify-self:start;min-height:36px;padding:7px 10px;border-radi
  #invoice .invHeadingActions button,#placeholder .acctHeadActions button,#placeholder .acctHeadActions select{padding-inline:6px}
  #equipment .pageTitleBar #dbinfo,#remoteUpdatePage .pageTitleBar #ruCatalogCount{font-size:11px}
 }
+
+/* v104: separate actionable controls from pale blue surfaces. */
+:root{--action-bg:#fff;--action-border:#809fbe;--action-ink:#294f77;--action-pressed:#d5e5f6}
+#app .page .quiet,dialog .quiet:not(.maintChoiceCard){background:var(--action-bg);color:var(--action-ink);box-shadow:inset 0 0 0 1px var(--action-border)}
+#app .page .quiet:active:not(:disabled),dialog .quiet:not(.maintChoiceCard):active:not(:disabled){background:var(--action-pressed)}
+#app .page .primary{background:var(--accent);color:#fff;box-shadow:inset 0 0 0 1px #2c557d}
+#app .page .primary:active:not(:disabled){background:#284f78}
+#app .page .quiet:disabled,dialog .quiet:disabled{opacity:.5}
+#app .page .equipmentTabs{background:#d6e3f1;border-color:#809fbe}
+#app .page .equipmentTabs button{background:transparent;color:#395674}
+#app .page .equipmentTabs button[aria-selected=true]{background:#356591;color:#fff;box-shadow:0 1px 3px #25466a22}
+#app #placeholder .acctTabs button{background:#fff;border-color:#809fbe;color:#294f77}
+#app #placeholder .acctTabs button[aria-selected=true]{background:#356591;border-color:#356591;color:#fff}
+#app #equipment .search{background:white;border-color:#809fbe}
+#app #placeholder .acctHeadActions select{background:#fff;border-color:#809fbe}
+#app>header #syncButton,#app>header #update{box-shadow:inset 0 0 0 1px #809fbe}
+#app>header .reloadApp{border-color:#809fbe}
+#app>nav button{font-size:12px;min-width:0}
+#app>nav button.active{background:#dce9f7;box-shadow:inset 0 0 0 1px #a0b9d3;color:#294f77}
+#app>nav button:not(.active){background:#fff}
+@media(max-width:360px){#app>nav button{font-size:11px}}
+/* Match the existing blue price/duplicate selection state, including on a white action surface. */
