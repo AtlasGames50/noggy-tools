@@ -66,21 +66,22 @@ function numeric(v){if(typeof v==='number')return Number.isFinite(v)&&v>=0?v:nul
 function amount(d){const n=numeric(d);return n!==null?yen(n):String(d??'').trim()||'未入力'}
 function summarize(){let sum=0,unknown=0;for(const r of rows){if(!r.name)continue;const p=numeric(r.price),d=numeric(r.days),q=numeric(r.qty);if(p===null||d===null||q===null){unknown++;continue}sum+=p*d*q}$('total').textContent=yen(sum);$('unknown').textContent=unknown?unknown+'件は合計対象外（単価・数量等未確定）':'';$('count').textContent=rows.filter(r=>r.name).length+'点';window.NoggyPreview?.refresh('order')}
 function pickButton(i,k,v,enabled){return '<button class="pick" data-pick="'+k+'" data-i="'+i+'" '+(enabled?'':'disabled')+' title="'+esc(v)+'"><span>'+esc(v||'選択')+'</span><span>▼</span></button>'}
-function rowHTML(r,i){const u=safeURL(r.url),p=numeric(r.price);return '<tr data-i="'+i+'">'+(editing?'<td class="deleteCell"><button class="delete" data-delete="'+i+'" aria-label="'+(i+1)+'行目を削除" '+(used(r)?'':'disabled')+'>×</button></td>':'')+'<td><button class="dragHandle" data-drag="'+i+'" aria-label="'+(i+1)+'行目を長押しして並び替え" '+(used(r)?'':'disabled')+'><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5h10M5 10h10M5 15h10"/></svg></button></td><td class="rownum">'+(i+1)+'</td><td>'+pickButton(i,'company',r.company,companyMap.size>0)+'</td><td>'+pickButton(i,'category',r.category,companyMap.has(r.company))+'</td><td>'+pickButton(i,'name',r.name,true)+'</td><td><input data-k="days" inputmode="decimal" aria-label="日数" value="'+esc(r.days)+'"></td><td><input data-k="qty" inputmode="numeric" aria-label="数量" value="'+esc(r.qty)+'"></td><td><input data-k="price" inputmode="numeric" aria-label="単価" value="'+esc(p===null?'':r.price)+'" placeholder="'+esc(p===null?String(r.price||'未入力'):'')+'"></td><td>'+(u?'<a class="urlbtn" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer" title="'+esc(r.url)+'">↗ 開く</a>':'<span class="muted">'+(r.url?'無効URL':'—')+'</span>')+'</td><td><input class="memoInput" type="text" data-k="memo" inputmode="text" aria-label="MEMO" placeholder="メモ" value="'+esc(r.memo??'')+'"></td></tr>'}
+function rowHTML(r,i){const u=safeURL(r.url),p=numeric(r.price);return '<tr data-i="'+i+'">'+(editing?'<td class="deleteCell"><button class="delete" data-delete="'+i+'" aria-label="'+(i+1)+'行目を削除" '+(used(r)?'':'disabled')+'>×</button></td>':'')+'<td><button class="dragHandle" data-drag="'+i+'" aria-label="'+(i+1)+'行目を長押しして並び替え" '+(used(r)?'':'disabled')+'><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5h10M5 10h10M5 15h10"/></svg></button></td><td class="rownum">'+(i+1)+'</td><td>'+pickButton(i,'company',r.company,true)+'</td><td>'+pickButton(i,'category',r.category,true)+'</td><td>'+pickButton(i,'name',r.name,true)+'</td><td><input data-k="days" inputmode="decimal" aria-label="日数" value="'+esc(r.days)+'"></td><td><input data-k="qty" inputmode="numeric" aria-label="数量" value="'+esc(r.qty)+'"></td><td><input data-k="price" inputmode="numeric" aria-label="単価" value="'+esc(p===null?'':r.price)+'" placeholder="'+esc(p===null?String(r.price||'未入力'):'')+'"></td><td>'+(u?'<a class="urlbtn" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer" title="'+esc(r.url)+'">↗ 開く</a>':'<span class="muted">'+(r.url?'無効URL':'—')+'</span>')+'</td><td><input class="memoInput" type="text" data-k="memo" inputmode="text" aria-label="MEMO" placeholder="メモ" value="'+esc(r.memo??'')+'"></td></tr>'}
 function renderRows(){if(drag)finishDrag(false);ensureRows();const scroll=$('orderTable').parentElement.scrollLeft;$('rows').innerHTML=rows.map(rowHTML).join('');$('orderTable').parentElement.scrollLeft=scroll;summarize()}
 function addRow(d){const r=mk();if(d)Object.assign(r,{company:d.company,category:d.category,name:d.name,price:d.price,url:d.url});const i=rows.findIndex(x=>!used(x));if(i<0)rows.push(r);else rows[i]=r;renderRows();save();if(searchView)$('searchAdded').textContent='追加済み · '+rows.filter(x=>x.name).length+'点'}
 function runSearch(){const q=$('query').value.trim();shown=50;$('searchAdded').textContent='＋ で追加';$('resultScroll').scrollTop=0;hits=q?catalog.filter(x=>x.key.includes(norm(q))):[];$('hits').textContent=q?hits.length.toLocaleString('ja-JP')+'件ヒット':'キーワードを入力';$('jump').hidden=!q;if(!q)setSearchView(false);$('resultCount').textContent=q?hits.length.toLocaleString('ja-JP')+'件':'';renderResults()}
 function renderResults(){const q=$('query').value.trim();$('results').className=hits.length?'':'empty';$('results').innerHTML=hits.length?hits.slice(0,shown).map(d=>'<div class="result"><div class="info"><b>'+esc(d.name)+'</b><small>'+esc(d.company)+' / '+esc(d.category)+'</small></div><span class="cost">'+esc(amount(d.price))+'</span><button class="plus" data-add="'+d.id+'" aria-label="機材を追加">＋</button></div>').join(''):q?(snapshot?'該当する機材はありません。':'機材データを取得してください。'):'機材名などを検索してください。';$('more').hidden=shown>=hits.length}
+const pickerLabels={company:'会社名',category:'カテゴリー',name:'機材名'};
 function openPicker(i,k){
  const r=rows[i];if(!r||!['company','category','name'].includes(k))return;
  let options=[];
  if(k==='company')options=[...companyMap.keys()].map(v=>({v,label:v}));
  else if(k==='category')options=[...(companyMap.get(r.company)?.keys()||[])].map(v=>({v,label:v}));
  else options=(companyMap.get(r.company)?.get(r.category)||[]).map(d=>({v:d.id,label:d.name,detail:amount(d.price),record:{...d}}));
- picker={i,k,row:r,company:r.company,category:r.category,options,limit:100,filtered:options};
- $('pickerTitle').textContent=({company:'会社名',category:'カテゴリー',name:'機材名'})[k]+'を選択';
- $('pickerSearch').value=k==='name'&&r.name&&!options.some(o=>o.label===r.name)?r.name:'';
- $('pickerSearch').placeholder=k==='name'?'検索・手入力する機材名':'絞り込み検索';
+ picker={i,k,row:r,company:r.company,category:r.category,name:r.name,options,limit:100,filtered:options};
+ $('pickerTitle').textContent=pickerLabels[k]+'を選択';
+ $('pickerSearch').value=r[k]&&!options.some(o=>o.label===r[k])?r[k]:'';
+ $('pickerSearch').placeholder='検索・手入力する'+pickerLabels[k];
  renderPicker();$('picker').showModal()
 }
 function manualName(value){
@@ -92,24 +93,30 @@ function renderPicker(){
  picker.filtered=picker.options.filter(x=>norm(x.label).includes(q));
  $('pickerList').innerHTML=picker.filtered.slice(0,picker.limit).map((o,i)=>'<button class="option" data-option="'+i+'">'+esc(o.label)+(o.detail?'<small>'+esc(o.detail)+'</small>':'')+'</button>').join('')||'<p class="empty">該当なし</p>';
  $('pickerMore').hidden=picker.filtered.length<=picker.limit;
- const box=$('pickerManual'),name=manualName(raw);box.hidden=picker.k!=='name';
- $('pickerManualName').textContent=name||(!raw.trim()?'機材名を入力してください':'機材名は300文字以内で入力してください');
+ const box=$('pickerManual'),name=manualName(raw),label=pickerLabels[picker.k];box.hidden=false;
+ $('pickerManualLabel').textContent='入力した'+label+'を使用';
+ $('pickerManualName').textContent=name||(!raw.trim()?label+'を入力してください':label+'は改行なし・300文字以内で入力してください');
  $('pickerManualAdd').disabled=!name;
 }
 function currentPickerRow(){
  if(!picker)return null;const r=rows[picker.i];
- if(r!==picker.row||r.company!==picker.company||r.category!==picker.category){
+ if(r!==picker.row||r.company!==picker.company||r.category!==picker.category||r.name!==picker.name){
   $('picker').close();picker=null;alert('機材行が変更されました。もう一度選択してください。');return null
  }
  return r
 }
 function finishPicker(){ $('picker').close();picker=null;renderRows();save() }
 function selectManual(){
- if(picker?.k!=='name')return;
- const name=manualName($('pickerSearch').value);if(!name)return;
+ if(!picker||!Object.hasOwn(pickerLabels,picker.k))return;
+ const value=manualName($('pickerSearch').value);if(!value)return;
  const r=currentPickerRow();if(!r)return;
- // Keep quantity, duration, category and memo; never carry another item's price or URL.
- if(r.name!==name)Object.assign(r,{name,price:'',url:''});
+ const k=picker.k;
+ // Apply the same dependent-field reset as catalog selection, without requiring catalog membership.
+ if(r[k]!==value){
+  if(k==='company')Object.assign(r,{company:value,category:'',name:'',price:'',url:''});
+  else if(k==='category')Object.assign(r,{category:value,name:'',price:'',url:''});
+  else Object.assign(r,{name:value,price:'',url:''})
+ }
  finishPicker()
 }
 function selectOption(o){
