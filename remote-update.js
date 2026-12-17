@@ -81,8 +81,9 @@ function observeJob(j){
  if(!intent||intent.origin!==origin||!j?.id)return;
  if(intent.id&&intent.id!==j.id){if(j.id!==intent.previous)clearIntent();return}
  if(!intent.id){
-  if(j.id===intent.previous||j.action!==intent.action||(intent.action==='company'&&j.company!==intent.company))return;
-  const started=Date.parse(j.started||'');if(!Number.isFinite(started)||started<intent.at-30000){return}
+  if(j.id===intent.previous)return;
+  const started=Date.parse(j.started||'');if(!Number.isFinite(started)||started<intent.at-30000)return;
+  if(j.action!==intent.action||(intent.action==='company'&&j.company!==intent.company)){clearIntent();return}
   intent.id=j.id;saveIntent()
  }
  if(['failed','paused','idle'].includes(j.state))clearIntent();
@@ -93,7 +94,7 @@ async function refreshCatalog(){
  if(remoteSync)return remoteSync;
  if(!origin||!token)throw Error('Mac認証が必要です');
  if(!catalogReady){await poll();if(remoteSync)return remoteSync;if(!catalogReady)throw Error('Mac側API v5が必要です')}
- if(job?.state==='running')throw Error('機材一覧の更新中です');
+ if(loading||job?.state==='running')throw Error('機材一覧の更新中です');
  if(!window.NoggyDB?.info().hydrated)throw Error('端末DB準備中');
  const v=epoch,id=writeJob(job)&&job.state==='success'?job.id:'';
  syncing=true;syncError='';syncAt=Date.now();render();
@@ -114,7 +115,7 @@ window.NoggyMaintenanceAPI={
  },
  result:(id,page=0,view='items')=>{if(!maintenance||!ready)throw Error('Mac接続を確認してください');return api('/api/maintenance/result?job='+encodeURIComponent(id)+'&page='+page+'&view='+view,undefined,30000)}
 };
-function maybeSync(){if(!ready||!catalogReady||syncing||job?.state==='running'||!window.NoggyDB?.info().hydrated||Date.now()-syncAt<15000)return;
+function maybeSync(){if(!ready||!catalogReady||loading||syncing||job?.state==='running'||!window.NoggyDB?.info().hydrated||Date.now()-syncAt<15000)return;
  if(needsJobSync())refreshCatalog().catch(()=>{});
 }
 async function poll(){
