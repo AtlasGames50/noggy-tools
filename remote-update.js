@@ -53,6 +53,7 @@ function render(){
  j.notification?pushLabels[j.notification]||'通知状態不明':'', pending&&syncError?'DB同期：'+syncError+'（自動再試行）':'', !pending&&writeJob(j)&&j.state==='success'?'端末DB：'+(window.NoggyDB?.info().count||0).toLocaleString('ja-JP')+'件保存済み':''
  ].filter(Boolean).join('\n')}else el('ruJobText').textContent='';
  el('ruJobText').hidden=!el('ruJobText').textContent;
+ for(const [menu,target] of [['menuUpdateCompany','ruCompanyUpdate'],['menuUpdateAll','ruAll']])if(el(menu))el(menu).disabled=el(target).disabled;
  window.NoggyMaintenance?.refresh();
 }
 async function api(path,body,timeout=12000){
