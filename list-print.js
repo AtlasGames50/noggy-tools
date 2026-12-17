@@ -53,10 +53,10 @@ function splitIndex(a){if(a.length<2)return a.length;const total=height(a);let h
 // Only vertical dimensions adapt. Preserve the original category positions,
  // half-width columns, splitIndex, text styles, and horizontal separators.
 function geometry(data,lh,available,compact=false){
- const pad=12,min=compact?12:24;
+ const pad=12,reserve=compact?0:2*lh,min=compact?12:24;
  const need=(name,split=false,floor=min)=>{
   const a=data[name],mid=split?splitIndex(a):a.length;
-  return Math.max(floor,Math.max(height(a.slice(0,mid)),height(a.slice(mid)))+pad)
+  return Math.max(floor,Math.max(height(a.slice(0,mid)),height(a.slice(mid)))+pad+reserve)
  };
  let ca=need('CAMERA'),me=need('MEDIA/READER');
  const mo=need('MONITOR'),top=Math.max(ca+me+2*HEAD,mo+HEAD);
@@ -73,7 +73,16 @@ function geometry(data,lh,available,compact=false){
  re=need('備考',false,compact?12:30)+HEAD;
  return {ca,me,top,le,ac,fb,ot,re,total:top+le+ac+fb+ot+re,available}
 }
-function planBase(ctx,meta,rows,company='',compact=false){for(const size of [13,12,11,10]){const hd=header(ctx,meta,size),lh=size+3,avail=BOTTOM-hd.y-hd.sender.length*lh-16;if(avail<(compact?160:400))continue;const data=lineData(ctx,rows,meta,company,size),g=geometry(data,lh,avail,compact);if(g.total<=avail)return {size,header:hd,pages:[{data,g}],company}}
+function planBase(ctx,meta,rows,company='',compact=false){
+ // Preserve two spare lines first; only consume the reserve if that is needed to fit A4.
+ for(const tight of (compact?[true]:[false,true])){
+  for(const size of [13,12,11,10]){
+   const hd=header(ctx,meta,size),lh=size+3,avail=BOTTOM-hd.y-hd.sender.length*lh-16;
+   if(avail<(tight?160:400))continue;
+   const data=lineData(ctx,rows,meta,company,size),g=geometry(data,lh,avail,tight);
+   if(g.total<=avail)return {size,header:hd,pages:[{data,g}],company}
+  }
+ }
 const size=11,hd=header(ctx,meta,size),lh=size+3,avail=BOTTOM-hd.y-hd.sender.length*lh-16,data=lineData(ctx,rows,meta,company,size);const empty=()=>Object.fromEntries(groups.map(g=>[g,[]]));if(geometry(empty(),lh,avail,compact).total>avail)throw Error('案件情報が長すぎてA4に収まりません。入力内容を短くしてください。');const cursor=Object.fromEntries(groups.map(g=>[g,0])),pages=[];while(groups.some(g=>cursor[g]<data[g].length)){const page=empty();let progress=true,added=0;while(progress){progress=false;for(const g of groups){if(cursor[g]>=data[g].length)continue;page[g].push(data[g][cursor[g]]);if(geometry(page,lh,avail,compact).total<=avail){cursor[g]++;progress=true;added++}else page[g].pop()}}if(!added)throw Error('帳票を分割できません');pages.push({data:page,g:geometry(page,lh,avail,compact)})}if(!pages.length){const page=empty();pages.push({data:page,g:geometry(page,lh,avail,compact)})}return {size,header:hd,pages,company}}
 
 function plan(ctx,meta,rows,company=''){const all=orderedCrew(meta),full={...meta,crew:all,hasAdditionalCamera:all.some(r=>!r.first&&isCameraRole(r.role))};
