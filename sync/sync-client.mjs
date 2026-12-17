@@ -1,6 +1,6 @@
-import {deviceName,conflictNames} from './device-names.mjs?v=99';
-import {DOCUMENTS,canonical} from './sync-core.mjs?v=99';
-import {createSyncEngine,labels} from './sync-engine.mjs?v=99';
+import {deviceName,conflictNames} from './device-names.mjs?v=100';
+import {DOCUMENTS,canonical} from './sync-core.mjs?v=100';
+import {createSyncEngine,labels} from './sync-engine.mjs?v=100';
 const URL='https://xadcwkfnzarvqkzfnwsc.supabase.co';
 const KEY="sb_publishable_adwN56q49NM7DiauEM0MrA_EuUt6Kt_";
 const SDK_URL='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0'; // fixed dependency version

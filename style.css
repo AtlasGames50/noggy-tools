@@ -507,3 +507,15 @@ dialog.maintProductViewer[open]{display:flex;flex-direction:column}
 .maintProductExternal{display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:9px}
 button.maintLink{justify-self:start;min-height:36px;padding:7px 10px;border-radius:8px;font-size:12px}
 @media(max-width:600px){dialog.maintProductViewer{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom))}}
+
+/* v100: tap-to-choose review cards and clear sidebar actions */
+.maintOption{border:0;padding:0;gap:5px}
+.maintOption .maintChoiceCard,.maintPriceChoices .maintChoiceCard{display:grid;gap:5px;min-width:0;width:100%;box-sizing:border-box;padding:12px 10px;border:2px solid #d8e3ef;border-radius:12px;background:#f8fafd;color:var(--ink);text-align:left;white-space:normal;overflow-wrap:anywhere;line-height:1.4;min-height:72px}
+.maintChoiceCard strong{font-size:14px;overflow-wrap:anywhere}
+.maintPriceChoices .maintChoiceCard strong{font-size:clamp(16px,4.5vw,22px)}
+.maintChoiceFlag{font-size:11px;font-weight:650;color:var(--muted)}
+.maintOption .maintChoiceCard.maintChosen,.maintPriceChoices .maintChoiceCard.maintChosen{border-color:#356591;background:#e6eff9;box-shadow:0 0 0 1px #356591}
+.maintChosen .maintChoiceFlag{color:#315c88}
+.maintChoiceCard:disabled{opacity:.65}
+#sideMenu .menuItem:disabled{opacity:.45;cursor:default}
+#sideMenu .menuItem.menuDanger{color:#a34747}
