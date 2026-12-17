@@ -585,3 +585,10 @@ button.maintLink{justify-self:start;min-height:36px;padding:7px 10px;border-radi
 #app>nav button:not(.active){background:#fff}
 @media(max-width:360px){#app>nav button{font-size:11px}}
 /* Match the existing blue price/duplicate selection state, including on a white action surface. */
+
+/* v106: manual equipment name entry inside the search picker */
+#picker .pickerManual{flex:none;display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #809fbe;background:#eaf1f9;border-radius:10px;min-width:0}
+#picker .pickerManualInfo{flex:1;min-width:0;display:grid;gap:4px}
+#picker .pickerManualInfo strong{font-size:14px;color:var(--ink);overflow-wrap:anywhere;max-height:90px;overflow:auto}
+#picker .pickerManual button{flex:none;min-height:44px;padding:10px;font-size:12px;white-space:nowrap}
+#picker .pickerManual button:disabled{opacity:.45}
