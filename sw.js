@@ -1,14 +1,8 @@
 'use strict';
-const CACHE='noggy-tools-order-v107',SHELL=['./','./sync/device-names.mjs?v=107','./sync/sync-client.mjs?v=107','./sync/sync-engine.mjs?v=107','./sync/sync-core.mjs?v=107','./index.html','./app.js?v=107','./remote-update.js?v=107','./maintenance.js?v=107','./expense.js?v=107','./receipts.js?v=107','./scan-math.js?v=107','./scanner.js?v=107','./labor.js?v=107','./invoice.js?v=107','./export.js?v=107','./equipment-list.js?v=107','./date-ranges.js?v=107','./list-print.js?v=107','./style.css?v=107','./manifest.webmanifest?v=107','./noggy-tools-icon.svg?v=107','./noggy-tools-icon.svg','./noggy-tools-icon-180.png','./noggy-tools-icon-192.png','./noggy-tools-icon-512.png',"./preview.js?v=107","./tools-keyboard.js?v=107","./flick-keyboard.js?v=107","./joyo-dictionary.js?v=107","./names-surnames.js?v=107","./names-given-a.js?v=107","./names-given-b.js?v=107","./mozc-dictionary-LICENSE.txt","./mozc-dict-00.js","./mozc-dict-01.js","./mozc-dict-02.js","./mozc-dict-03.js","./mozc-dict-04.js","./mozc-dict-05.js","./mozc-dict-06.js","./mozc-dict-07.js","./mozc-dict-08.js","./mozc-dict-09.js"];
-// The large, unversioned Mozc dictionary is unchanged from v81/v82. Reuse those offline files when present.
-const DICT_FILES=SHELL.filter(p=>/\/mozc-dict-\d\d\.js$/.test(p));
+const CACHE='noggy-tools-order-v108',SHELL=['./','./sync/device-names.mjs?v=108','./sync/sync-client.mjs?v=108','./sync/sync-engine.mjs?v=108','./sync/sync-core.mjs?v=108','./index.html','./app.js?v=108','./remote-update.js?v=108','./maintenance.js?v=108','./expense.js?v=108','./receipts.js?v=108','./scan-math.js?v=108','./scanner.js?v=108','./labor.js?v=108','./invoice.js?v=108','./export.js?v=108','./equipment-list.js?v=108','./date-ranges.js?v=108','./list-print.js?v=108','./style.css?v=108','./manifest.webmanifest?v=108','./noggy-tools-icon.svg?v=108','./noggy-tools-icon.svg','./noggy-tools-icon-180.png','./noggy-tools-icon-192.png','./noggy-tools-icon-512.png',"./preview.js?v=108"];
 async function installShell(){
- const c=await caches.open(CACHE),previous=await (async()=>{const keys=await caches.keys();for(const v of [106,105,104,103,102,101,100,99,98,97,96,95,94,93,92,91,90,89,88,87,86,85,84,83,82,81]){const k='noggy-tools-order-v'+v;if(keys.includes(k))return caches.open(k)}return null})();
- const core=SHELL.filter(p=>!DICT_FILES.includes(p));
- await Promise.all([
-  c.addAll(core.map(p=>new Request(p,{cache:'reload'}))),
-  Promise.all(DICT_FILES.map(async p=>{const cached=previous&&await previous.match(p);if(cached)await c.put(p,cached);else await c.add(new Request(p,{cache:'reload'}))}))
- ]);
+ const c=await caches.open(CACHE);
+ await c.addAll(SHELL.map(p=>new Request(p,{cache:'reload'})));
  await self.skipWaiting();
 }
 self.addEventListener('install',e=>e.waitUntil(installShell()));
