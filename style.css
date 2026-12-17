@@ -416,7 +416,7 @@ input:not([type=range]):not([type=color]):not([type=checkbox]):not([type=radio])
 .ruJob[data-state=success]{background:#e6f4eb;border-color:#368269;color:#205b44}
 .ruJob[data-state=failed]{background:#fbe9e9;border-color:#c54848;color:#9b2929}
 .ruConnectionLabel #ruConnection.ruOnline{color:#276d52}
-header #syncButton[data-status="同期完了"]{color:#276d52;background:#e7f2ec}
+header #syncButton[data-status="同期完了"]{color:#315c88;background:var(--pale)}
 header #syncButton[data-status="同期確認"]{color:#92551a;background:#fbf0df}
 dialog{border-color:var(--line);border-radius:16px;box-shadow:0 14px 44px #1d355344}
 dialog::backdrop{background:#20365055}
@@ -519,3 +519,47 @@ button.maintLink{justify-self:start;min-height:36px;padding:7px 10px;border-radi
 .maintChoiceCard:disabled{opacity:.65}
 #sideMenu .menuItem:disabled{opacity:.45;cursor:default}
 #sideMenu .menuItem.menuDanger{color:#a34747}
+
+/* v103: one shared title band, baseline and palette across all five pages. */
+:root{--page-title-bg:#eaf1f9;--page-title-height:52px;--page-title-inset:14px;--page-title-size:20px}
+#equipment .sticky,#labor .laborHeader,#placeholder .acctHead{
+ background:var(--page-title-bg);padding:0 var(--page-title-inset) 10px;border-bottom:1px solid var(--line)
+}
+#app .page .pageTitleBar{
+ box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;
+ flex:none;min-width:0;height:var(--page-title-height);min-height:var(--page-title-height);
+ padding:0;margin:0;background:var(--page-title-bg)
+}
+#app .page .pageTitleBar h1{
+ margin:0;padding:0;flex:none;font-size:var(--page-title-size);font-weight:720;
+ line-height:1.3;letter-spacing:.015em;color:var(--ink);white-space:nowrap
+}
+#app #invoice .pageTitleBar,#app #remoteUpdatePage .pageTitleBar{
+ padding:0 var(--page-title-inset);border-bottom:1px solid var(--line)
+}
+#equipment .pageTitleBar .headingTools,#remoteUpdatePage .pageTitleBar #ruCatalogCount{
+ min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+#equipment .pageTitleBar #dbinfo,#remoteUpdatePage .pageTitleBar #ruCatalogCount{
+ font-size:12px;color:var(--muted);font-weight:500
+}
+#equipment .equipmentHistoryActions{padding:0 0 8px}
+#invoice .invHeadingActions,#placeholder .acctHeadActions{flex:0 0 auto;min-width:0;align-items:center;gap:6px}
+#invoice .invHeadingActions button,#placeholder .acctHeadActions button,#placeholder .acctHeadActions select{
+ box-sizing:border-box;height:36px;min-height:36px;padding:6px 10px;font-size:12px;line-height:1.3
+}
+#placeholder .acctHeadActions select{max-width:100px}
+#labor .laborHeader .laborButtons{margin:0}
+#placeholder .acctTabs{margin:0}
+#remoteUpdatePage .remoteUpdateContent{padding:12px var(--page-title-inset) 16px}
+#app>header #syncButton[data-status="同期完了"]{background:var(--pale);color:#315c88}
+@media(min-width:700px){
+ :root{--page-title-inset:20px;--page-title-height:58px;--page-title-size:22px}
+ #remoteUpdatePage .remoteUpdateContent{padding-top:16px}
+}
+@media(max-width:360px){
+ :root{--page-title-inset:10px;--page-title-size:18px}
+ #invoice .invHeadingActions,#placeholder .acctHeadActions{gap:4px}
+ #invoice .invHeadingActions button,#placeholder .acctHeadActions button,#placeholder .acctHeadActions select{padding-inline:6px}
+ #equipment .pageTitleBar #dbinfo,#remoteUpdatePage .pageTitleBar #ruCatalogCount{font-size:11px}
+}
