@@ -1,6 +1,6 @@
-import {deviceName,conflictNames} from './device-names.mjs?v=107';
-import {DOCUMENTS,canonical} from './sync-core.mjs?v=107';
-import {createSyncEngine,labels} from './sync-engine.mjs?v=107';
+import {deviceName,conflictNames} from './device-names.mjs?v=108';
+import {DOCUMENTS,canonical} from './sync-core.mjs?v=108';
+import {createSyncEngine,labels} from './sync-engine.mjs?v=108';
 const URL='https://xadcwkfnzarvqkzfnwsc.supabase.co';
 const KEY="sb_publishable_adwN56q49NM7DiauEM0MrA_EuUt6Kt_";
 const SDK_URL='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0'; // fixed dependency version
@@ -24,7 +24,7 @@ const localName=deviceName(navigator.userAgent,navigator.platform,navigator.maxT
 let meta,client,engine,initializing=false,running=false,lastActivity=Date.now(),sdkPromise;
 const info=(s)=>{byId('syncStatus').textContent=s;byId('syncButton').textContent=({'同期完了':'同期済','同期中':'同期中','オフライン':'未送信','同期確認':'要確認','反映待ち':'反映待ち','同期待ち':'同期待ち'})[s]||'共有';byId('syncButton').title=s;byId('syncButton').setAttribute('aria-label','端末間共有：'+s);byId('syncButton').dataset.status=s};
 for(const event of ['pointerdown','keydown','input','touchstart'])document.addEventListener(event,()=>lastActivity=Date.now(),{capture:true,passive:true});
-function canApply(force=false){return document.visibilityState==='visible'&&adapter()?.ready()&&!document.querySelector('dialog[open]')&&!window.NoggyFlick?.isOpen()&&!document.activeElement?.matches('input,textarea,select,[contenteditable=true]')&&(force||Date.now()-lastActivity>3000)}
+function canApply(force=false){return document.visibilityState==='visible'&&adapter()?.ready()&&!document.querySelector('dialog[open]')&&!document.activeElement?.matches('input,textarea,select,[contenteditable=true]')&&(force||Date.now()-lastActivity>3000)}
 async function capture(){
  if(!adapter()?.ready())throw Error('端末データの読み込み中です');
  await adapter().flush();
