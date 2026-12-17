@@ -43,100 +43,16 @@ for(const r of crew){
 }
 finishRow();
 const lines=defs.map(a=>a.map(d=>{font(ctx,size);const v=d.value??(d.key==='camera'||d.key==='dit'?honor(m[d.key],'氏'):m[d.key]);const valueMax=Math.min(d.w-d.l,d.contentW??(d.w-d.l))-10;if(d.label==='TEL'){const f=phone(ctx,v,valueMax,size);return {...d,lines:[f.text],fontSize:f.size}}let n=size;if(d.fit){while(n>9&&ctx.measureText(str(v)).width>valueMax){n-=.5;font(ctx,n)}}if(d.key==='dates')font(ctx,n,true);return {...d,lines:d.key==='dates'&&NoggyDates.first(m.shootRanges)?NoggyDates.displayLines(m.shootRanges,ctx,valueMax):wrap(ctx,v,valueMax),fontSize:n}}));const heights=lines.map(a=>Math.max(23,Math.max(...a.map(d=>d.lines.length*(d.fontSize+3)))+7));font(ctx,size);const sender=wrap(ctx,'発注者：'+str(m.sender),TW-12);const y=49+checkH+HEAD+mainH+heights.reduce((a,b)=>a+b,0);return {topWidths,top,phoneTop,checks,checkH,mainH,lines,heights,sender,y,lh}}
-function lineData(ctx,rows,meta,company,size,width=TW-14,gap=3,scale=1){const map=Object.fromEntries(groups.map(g=>[g,[]]));
-function style(v,defaultBold){const pts=Number(v?.size);return {size:[8,9,10,11,12,14,16].includes(pts)?Math.max(10,pts*4/3*scale):size,bold:typeof v?.bold==='boolean'?v.bold:defaultBold,color:/^#[0-9a-f]{6}$/i.test(str(v?.color))?v.color:'#111111'}}
-function add(g,parts,id,max=width){let runs=[],width=0,maxSize=0;function flush(){if(!runs.length)return;map[g].push({runs,text:runs.map(r=>r.text).join(''),size:maxSize,h:maxSize+gap,id});runs=[];width=0;maxSize=0}
+function lineData(ctx,rows,meta,company,size){const map=Object.fromEntries(groups.map(g=>[g,[]]));
+function style(v,defaultBold){const pts=Number(v?.size);return {size:[8,9,10,11,12,14,16].includes(pts)?pts*4/3:size,bold:typeof v?.bold==='boolean'?v.bold:defaultBold,color:/^#[0-9a-f]{6}$/i.test(str(v?.color))?v.color:'#111111'}}
+function add(g,parts,id,max=HALF-14){let runs=[],width=0,maxSize=0;function flush(){if(!runs.length)return;map[g].push({runs,text:runs.map(r=>r.text).join(''),size:maxSize,h:maxSize+3,id});runs=[];width=0;maxSize=0}
 for(const part of parts){const st=part.style;font(ctx,st.size,st.bold);let run=null;for(const ch of str(part.text).replace(/\r\n?/g,'\n')){if(ch==='\n'){flush();run=null;continue}if(!runs.length&&/^\s$/.test(ch))continue;const next=run?run.text+ch:ch;const nextWidth=ctx.measureText(next).width,delta=nextWidth-(run?.width||0);if(runs.length&&width+delta>max){flush();run=null;if(/^\s$/.test(ch))continue}if(!run){run={...st,text:ch,width:ctx.measureText(ch).width};runs.push(run);width+=run.width}else{width+=delta;run.text=next;run.width=nextWidth}maxSize=Math.max(maxSize,st.size)}}flush()}
 rows.forEach((r,i)=>{if(!map[r.group]||r.group==='備考')throw Error('未分類の機材があります');const parts=[{text:(str(r.editedName).trim()||str(r.name))+' × '+(str(r.qty)||'—'),style:style(r.nameStyle,true)}];if(r.note)parts.push({text:'　'+str(r.note),style:style(r.noteStyle,false)});add(r.group,parts,i);if(r.memo)add(r.group,[{text:'  MEMO：'+str(r.memo),style:style(null,false)}],i)});if(str(meta.remarks))add('備考',[{text:meta.remarks,style:style(null,false)}],-1,TW-14);return map}
 const height=a=>a.reduce((n,l)=>n+l.h,0);
 function splitIndex(a){if(a.length<2)return a.length;const total=height(a);let h=0,best=a.length,score=total,any=false;for(let i=1;i<a.length;i++){h+=a[i-1].h;if(a[i-1].id===a[i].id)continue;const s=Math.abs(total-2*h);if(!any||s<score){any=true;score=s;best=i}}return best}
-// Each category is wrapped at its actual column width before measuring.
-function geometry(data,lh,available,compact=false,narrow=null,allowSplit=false,pad=compact?6:12){
- const h=lines=>HEAD+Math.max(8,height(lines)+pad);
- const block=(name,x,w,lines,columns=null)=>({name,x,w,lines,columns,h:columns?HEAD+Math.max(8,...columns.map(a=>height(a)+pad)):h(lines)});
- const full=name=>block(name,0,TW,data[name]);
- const half=(name,x)=>block(name,x,HALF,narrow[name]);
- const single=name=>({h:h(data[name]),blocks:[{...full(name),y:0}]});
- const bands=[];
- function pushBand(blocks,total){bands.push({blocks,h:total})}
- // Keep the familiar CAMERA/MEDIA + MONITOR arrangement only when it actually saves space.
- const leftHas=data.CAMERA.length||data['MEDIA/READER'].length,rightHas=data.MONITOR.length;
- const stacked=['CAMERA','MEDIA/READER','MONITOR'].map(single);
- if(narrow&&leftHas&&rightHas){
-  const ca=half('CAMERA',0),me=half('MEDIA/READER',0),mo=half('MONITOR',HALF);
-  const left=ca.h+me.h,right=mo.h,total=Math.max(left,right);
-  if(stacked.reduce((n,v)=>n+v.h,0)-total>=lh&& (allowSplit||Math.min(left,right)/total>=.55)){
-   const extra=total-left;if(data['MEDIA/READER'].length&&(!data.CAMERA.length||height(narrow['MEDIA/READER'])>=height(narrow.CAMERA)))me.h+=extra;else ca.h+=extra;
-   mo.h=total;pushBand([{...ca,y:0},{...me,y:ca.h},{...mo,y:0}],total);
-  }else bands.push(...stacked);
- }else bands.push(...stacked);
- function flexible(name){
-  const one=full(name);
-  if(allowSplit&&narrow){
-   const lines=narrow[name],mid=splitIndex(lines),l=lines.slice(0,mid),r=lines.slice(mid);
-   if(l.length&&r.length&&l[0].id!==r[0].id){
-    const two=block(name,0,TW,[],[l,r]);
-    if(one.h-two.h>=lh&&Math.min(height(l),height(r))/Math.max(height(l),height(r))>=.55){
-     pushBand([{...two,y:0}],two.h);return
-    }
-   }
-  }
-  pushBand([{...one,y:0}],one.h)
- }
- flexible('LENSES');flexible('ACCESSORISE');
- const fb=['FILTERS','BATTERY'].map(single);
- if(narrow&&data.FILTERS.length&&data.BATTERY.length){
-  const fi=half('FILTERS',0),ba=half('BATTERY',HALF),total=Math.max(fi.h,ba.h);
-  if(fb.reduce((n,v)=>n+v.h,0)-total>=lh&&(allowSplit||Math.min(fi.h,ba.h)/total>=.55)){
-   fi.h=ba.h=total;pushBand([{...fi,y:0},{...ba,y:0}],total)
-  }else bands.push(...fb)
- }else bands.push(...fb);
- flexible('OTHERS');bands.push(single('備考'));
- const total=bands.reduce((n,v)=>n+v.h,0);
- // Distribute only a small amount of spare room to populated full-width bands.
- // Empty categories stay compact; do not stretch ACCESSORIES or force the table to the footer.
- let spare=Math.max(0,available-total);
- for(const band of bands){if(!spare)break;if(band.blocks.length!==1)continue;const b=band.blocks[0];if(!b.lines.length&&!b.columns)continue;
-  const extra=Math.min(spare,8);b.h+=extra;band.h+=extra;spare-=extra
- }
- return {bands,total:bands.reduce((n,v)=>n+v.h,0),available,pad}
-}
-function planBase(ctx,meta,rows,company='',compact=false){
- const presets=[{size:13,gap:3,pad:12,scale:1,split:false},{size:13,gap:2,pad:8,scale:1,split:false},{size:13,gap:2,pad:8,scale:1,split:true},{size:12,gap:2,pad:6,scale:1,split:false},{size:12,gap:2,pad:6,scale:1,split:true},{size:11,gap:2,pad:6,scale:1,split:true},{size:10,gap:2,pad:6,scale:10/13,split:true}];
- for(const p of presets){
-  const hd=header(ctx,meta,p.size),lh=p.size+3,avail=BOTTOM-hd.y-hd.sender.length*lh-16;
-  if(avail<0)continue;
-  const data=lineData(ctx,rows,meta,company,p.size,TW-14,p.gap,p.scale),narrow=lineData(ctx,rows,meta,company,p.size,HALF-14,p.gap,p.scale);
-  const g=geometry(data,lh,avail,compact,narrow,p.split,p.pad);
-  if(g.total<=avail)return {size:p.size,header:hd,pages:[{data,g}],company}
- }
- // Never truncate equipment or shrink indefinitely: use further A4 sheets at a readable size.
- const size=11,hd=header(ctx,meta,size),lh=size+3,avail=BOTTOM-hd.y-hd.sender.length*lh-16,data=lineData(ctx,rows,meta,company,size,TW-14,2,1);
- const empty=()=>Object.fromEntries(groups.map(g=>[g,[]])),shape=d=>geometry(d,lh,avail,true,null,false,6);
- if(shape(empty()).total>avail)throw Error('案件情報が長すぎてA4に収まりません。入力内容を短くしてください。');
- const cursor=Object.fromEntries(groups.map(g=>[g,0])),pages=[];
- while(groups.some(g=>cursor[g]<data[g].length)){
-  const page=empty();let added=0,full=false;
-  for(const name of groups){
-   while(cursor[name]<data[name].length){
-    const start=cursor[name];let end=start+1;
-    while(end<data[name].length&&data[name][end].id===data[name][start].id)end++;
-    const chunk=data[name].slice(start,end);page[name].push(...chunk);
-    if(shape(page).total<=avail){cursor[name]=end;added+=chunk.length;continue}
-    page[name].splice(-chunk.length);
-    if(added){full=true;break}
-    // A single exceptionally long item may itself need to continue on the next page.
-    for(const line of chunk){page[name].push(line);if(shape(page).total>avail){page[name].pop();break}cursor[name]++;added++}
-    full=true;break
-   }
-   if(full)break
-  }
-  if(!added)throw Error('帳票を分割できません');
-  pages.push({data:page,g:shape(page)})
- }
- if(!pages.length){const page=empty();pages.push({data:page,g:shape(page)})}
- return {size,header:hd,pages,company}
-}
+function geometry(data,lh,available,compact=false){const need=(g,min,split=false)=>{const a=data[g],mid=split?splitIndex(a):a.length;return Math.max(compact?12:min,Math.max(height(a.slice(0,mid)),height(a.slice(mid)))+12)};const ca=need('CAMERA',63),me=need('MEDIA/READER',89),mo=need('MONITOR',ca+me+HEAD);const top=Math.max(ca+me+2*HEAD,mo+HEAD),le=need('LENSES',102,true)+HEAD,ac=need('ACCESSORISE',200,true)+HEAD,fb=Math.max(need('FILTERS',83),need('BATTERY',83))+HEAD,ot=need('OTHERS',47,true)+HEAD,re=need('備考',53)+HEAD;return {ca,me,top,le,ac,fb,ot,re,total:top+le+ac+fb+ot+re,available}}
+function planBase(ctx,meta,rows,company='',compact=false){for(const size of [13,12,11,10]){const hd=header(ctx,meta,size),lh=size+3,avail=BOTTOM-hd.y-hd.sender.length*lh-16;if(avail<(compact?160:400))continue;const data=lineData(ctx,rows,meta,company,size),g=geometry(data,lh,avail,compact);if(g.total<=avail)return {size,header:hd,pages:[{data,g}],company}}
+const size=11,hd=header(ctx,meta,size),lh=size+3,avail=BOTTOM-hd.y-hd.sender.length*lh-16,data=lineData(ctx,rows,meta,company,size);const empty=()=>Object.fromEntries(groups.map(g=>[g,[]]));if(geometry(empty(),lh,avail,compact).total>avail)throw Error('案件情報が長すぎてA4に収まりません。入力内容を短くしてください。');const cursor=Object.fromEntries(groups.map(g=>[g,0])),pages=[];while(groups.some(g=>cursor[g]<data[g].length)){const page=empty();let progress=true,added=0;while(progress){progress=false;for(const g of groups){if(cursor[g]>=data[g].length)continue;page[g].push(data[g][cursor[g]]);if(geometry(page,lh,avail,compact).total<=avail){cursor[g]++;progress=true;added++}else page[g].pop()}}if(!added)throw Error('帳票を分割できません');pages.push({data:page,g:geometry(page,lh,avail,compact)})}if(!pages.length){const page=empty();pages.push({data:page,g:geometry(page,lh,avail,compact)})}return {size,header:hd,pages,company}}
 
 function plan(ctx,meta,rows,company=''){const all=orderedCrew(meta),full={...meta,crew:all,hasAdditionalCamera:all.some(r=>!r.first&&isCameraRole(r.role))};
 try{const normal=planBase(ctx,full,rows,company,false);if(normal.pages.length===1||all.length<=2)return normal;try{const compact=planBase(ctx,full,rows,company,true);if(compact.pages.length<normal.pages.length)return compact}catch{}return normal}catch(err){if(!all.length)throw err}
@@ -151,14 +67,15 @@ function draw(canvas,result,i,meta,scale=1){canvas.width=Math.round(2480*scale);
  function box(x,y,w,h,gray=false){if(gray){ctx.fillStyle=labelFill;ctx.fillRect(x,y,w,h)}ctx.strokeStyle=border;ctx.lineWidth=.85;ctx.strokeRect(x,y,w,h)}
  function txt(text,x,y,w,h,n=size,bold=false,align='center'){font(ctx,n,bold);ctx.textAlign=align;ctx.fillStyle=bold?ink:'#222222';const a=Array.isArray(text)?text:[str(text)],step=n+3,yy=y+Math.max(3,(h-a.length*step)/2);for(let l=0;l<a.length;l++)ctx.fillText(a[l],align==='center'?x+w/2:align==='right'?x+w-5:x+5,yy+l*step,w-10);ctx.textAlign='left'}
  function heading(label,x,y,w,section=false){ctx.fillStyle=section?sectionFill:labelFill;ctx.fillRect(x,y,w,HEAD);ctx.strokeStyle=border;ctx.strokeRect(x,y,w,HEAD);if(section){ctx.fillStyle=accent;ctx.fillRect(x+1,y+1,3,HEAD-2)}txt(label,x+(section?7:0),y,w-(section?7:0),HEAD,11,true,section?'left':'center')}
- function body(lines,x,y,w,h){box(x,y,w,h);ctx.textAlign='left';let yy=y+g.pad/2;for(const line of lines){let xx=x+7;for(const run of line.runs){font(ctx,run.size,run.bold);ctx.fillStyle=/^#[0-9a-f]{6}$/i.test(run.color||'')?run.color:'#111111';ctx.fillText(run.text,xx,yy+line.size-run.size,Math.max(1,x+w-7-xx));xx+=run.width}yy+=line.h}}
- function block(b,y){const x=X+b.x,w=b.w,h=b.h;heading(b.name==='ACCESSORISE'?'ACCESSORIES':b.name,x,y,w,true);if(b.columns){body(b.columns[0],x,y+HEAD,w/2,h-HEAD);body(b.columns[1],x+w/2,y+HEAD,w/2,h-HEAD)}else body(b.lines,x,y+HEAD,w,h-HEAD)}
+ function body(lines,x,y,w,h){box(x,y,w,h);ctx.textAlign='left';let yy=y+6;for(const line of lines){let xx=x+7;for(const run of line.runs){font(ctx,run.size,run.bold);ctx.fillStyle=/^#[0-9a-f]{6}$/i.test(run.color||'')?run.color:'#111111';ctx.fillText(run.text,xx,yy+line.size-run.size,Math.max(1,x+w-7-xx));xx+=run.width}yy+=line.h}}
+ function block(name,x,y,w,h,split=false){heading(name==='ACCESSORISE'?'ACCESSORIES':name,x,y,w,true);const lines=data[name];if(split){const mid=splitIndex(lines);body(lines.slice(0,mid),x,y+HEAD,w/2,h-HEAD);body(lines.slice(mid),x+w/2,y+HEAD,w/2,h-HEAD)}else body(lines,x,y+HEAD,w,h-HEAD)}
  ctx.fillStyle=accent;ctx.fillRect(X,19,5,24);txt('機材リスト',X+12,13,TW-12,35,24,true,'left');
  let y=49;txt(hd.checks[0],X,y,456,hd.checkH,size,false,'left');txt(hd.checks[1],X+456,y,272,hd.checkH,size,false,'right');y+=hd.checkH;
  let xx=X;['会社名','担当者','連絡先','作品名'].forEach((label,k)=>{const w=hd.topWidths[k];heading(label,xx,y,w);box(xx,y+HEAD,w,hd.mainH);txt(hd.top[k],xx,y+HEAD,w,hd.mainH,k===2?hd.phoneTop.size:size);xx+=w});y+=HEAD+hd.mainH;
  hd.lines.forEach((a,k)=>{const h=hd.heights[k];let x=X;for(const d of a){if(d.l){box(x,y,d.l,h,true);txt(d.label,x,y,d.l,h,10,true)}if(d.key==='dates'){ctx.fillStyle='#f3f7fa';ctx.fillRect(x+d.l,y,d.w-d.l,h)}box(x+d.l,y,d.w-d.l,h);txt(d.lines,x+d.l,y,Math.min(d.w-d.l,d.contentW??(d.w-d.l)),h,d.fontSize,d.key==='dates',d.key==='dates'?'left':'center');x+=d.w}y+=h});
  if(page.crewContinuation){txt('撮影部（続き）',X,y+8,TW,24,12,true,'left');txt(hd.sender,X,y+38,TW,hd.sender.length*lh+8,size,true);return}
- for(const band of g.bands){for(const b of band.blocks)block(b,y+b.y);y+=band.h}
+ const extra=Math.max(0,g.available-g.total),top=g.top+Math.floor(extra*.15),le=g.le+Math.floor(extra*.12),ac=g.ac+Math.floor(extra*.48),fb=g.fb+Math.floor(extra*.08),ot=g.ot+Math.floor(extra*.12),re=g.re+extra-Math.floor(extra*.15)-Math.floor(extra*.12)-Math.floor(extra*.48)-Math.floor(extra*.08)-Math.floor(extra*.12);
+ const cameraH=g.ca+HEAD;block('CAMERA',X,y,HALF,cameraH);block('MEDIA/READER',X,y+cameraH,HALF,top-cameraH);block('MONITOR',X+HALF,y,HALF,top);y+=top;block('LENSES',X,y,TW,le,true);y+=le;block('ACCESSORISE',X,y,TW,ac,true);y+=ac;block('FILTERS',X,y,HALF,fb);block('BATTERY',X+HALF,y,HALF,fb);y+=fb;block('OTHERS',X,y,TW,ot,true);y+=ot;block('備考',X,y,TW,re);y+=re;
  txt(hd.sender,X,y+4,TW,hd.sender.length*lh+8,size,true);
 }
 return {plan,draw,geometry};
