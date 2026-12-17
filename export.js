@@ -72,5 +72,37 @@ if(token!==generation)return;if(kind==='pdf')fileCard(pdf(jpegs,true),base+'.pdf
 }catch(e){if(token===generation)byId('exportStatus').textContent='出力に失敗しました：'+e.message}finally{if(canvas){canvas.width=1;canvas.height=1}}}
 
 async function openLabor(kind,data){const base=localStamp()+'_'+str(data.project).replace(/[\\/:*?"<>|]/g,'_').slice(0,90)+'_人件費見積書',token=++generation;clearFiles();const dialog=byId('exportDialog');byId('exportTitle').textContent=kind==='pdf'?'PDF保存 · A4縦':'画像保存 · A4縦';byId('exportStatus').textContent='帳票を作成中…';if(!dialog.open)dialog.showModal();let canvas;try{await document.fonts?.ready;canvas=document.createElement('canvas');const result=NoggyLabor.plan(canvas.getContext('2d'),data),jpegs=[];for(let i=0;i<result.pages.length;i++){if(token!==generation)return;NoggyLabor.draw(canvas,result,i,data,3);const blob=await toBlob(canvas,kind==='pdf'?'image/jpeg':'image/png',.95);if(token!==generation)return;if(kind==='pdf')jpegs.push(new Uint8Array(await blob.arrayBuffer()));else fileCard(blob,imageName(base,i,result.pages.length),true);await new Promise(r=>setTimeout(r,0))}if(token!==generation)return;if(kind==='pdf')fileCard(pdf(jpegs,true,2382,3366),base+'.pdf',false);finishExport(token,'A4縦向き・'+result.pages.length+'ページ。')}catch(e){if(token===generation)byId('exportStatus').textContent='出力に失敗しました：'+e.message}finally{if(canvas){canvas.width=1;canvas.height=1}}}
-return {open,openList,openInvoice,openLabor,plan,pdf,draw};
+function accountingPlan(ctx,data){
+ const pages=[[]],max=714,top=102,bottom=1062;let y=top;
+ const next=()=>{pages.push([]);y=top};
+ for(const group of data.groups){
+  if(y+68>bottom)next();
+  pages.at(-1).push({type:'heading',y,text:group.title});y+=32;
+  for(const row of group.rows){
+   font(ctx,15);const lines=row.flatMap(t=>wrap(ctx,t,max-24));const needed=lines.length*24+16;
+   if(needed<=bottom-top&&y+needed>bottom){next();pages.at(-1).push({type:'heading',y,text:group.title+'（続き）'});y+=32}
+   for(let i=0;i<lines.length;i++){
+    if(y+24>bottom){next();pages.at(-1).push({type:'heading',y,text:group.title+'（続き）'});y+=32}
+    pages.at(-1).push({type:'line',y,text:lines[i],bold:i===0});y+=24;
+   }
+   y+=8;pages.at(-1).push({type:'rule',y:Math.min(y,bottom)});y+=8;
+  }
+  y+=14;
+ }
+ return pages;
+}
+function accountingDraw(canvas,page,index,count,data){
+ const w=794,h=1122;canvas.width=1588;canvas.height=2244;const ctx=canvas.getContext('2d',{alpha:false});ctx.setTransform(2,0,0,2,0,0);
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.textAlign='left';ctx.textBaseline='top';ctx.fillStyle='#222';font(ctx,25,true);ctx.fillText(data.title,40,30,714);font(ctx,14);ctx.fillText('対象：'+data.period,40,66,714);
+ for(const r of page){if(r.type==='heading'){ctx.fillStyle='#ededed';ctx.fillRect(40,r.y,714,26);ctx.fillStyle='#222';font(ctx,16,true);ctx.fillText(r.text,48,r.y+4,698)}else if(r.type==='line'){ctx.fillStyle='#222';font(ctx,15,r.bold);ctx.fillText(r.text,50,r.y,690)}else{ctx.strokeStyle='#ccc';ctx.beginPath();ctx.moveTo(40,r.y);ctx.lineTo(754,r.y);ctx.stroke()}}
+ ctx.fillStyle='#555';font(ctx,12);ctx.textAlign='right';ctx.fillText((index+1)+' / '+count,754,1080);
+}
+async function openAccounting(data){
+ const base='経費管理_'+data.title+'_'+data.period,token=++generation;clearFiles();const dialog=byId('exportDialog');byId('exportTitle').textContent='PDF出力 · A4縦';byId('exportStatus').textContent='帳票を作成中…';if(!dialog.open)dialog.showModal();let canvas;
+ try{await document.fonts?.ready;canvas=document.createElement('canvas');const pages=accountingPlan(canvas.getContext('2d'),data),jpegs=[];
+ for(let i=0;i<pages.length;i++){if(token!==generation)return;accountingDraw(canvas,pages[i],i,pages.length,data);const blob=await toBlob(canvas,'image/jpeg',.94);if(token!==generation)return;jpegs.push(new Uint8Array(await blob.arrayBuffer()));if(i===0){const u=URL.createObjectURL(blob);urls.push(u);const img=document.createElement('img');img.src=u;img.alt='PDFプレビュー';img.style.cssText='width:100%;height:auto;border:1px solid #d8e3ef';byId('exportFiles').append(img)}byId('exportStatus').textContent='作成中 '+(i+1)+' / '+pages.length+' ページ';await new Promise(r=>setTimeout(r,0))}
+ if(token!==generation)return;fileCard(pdf(jpegs,true,1588,2244),base+'.pdf',false);finishExport(token,'A4縦向き・'+pages.length+'ページ。')
+ }catch(e){if(token===generation)byId('exportStatus').textContent='出力に失敗しました：'+e.message}finally{if(canvas){canvas.width=1;canvas.height=1}}
+}
+return {open,openList,openInvoice,openLabor,openAccounting,plan,pdf,draw};
 })();
