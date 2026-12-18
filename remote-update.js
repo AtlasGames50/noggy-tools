@@ -3,7 +3,7 @@
 const el=id=>document.getElementById(id),buttons=[...document.querySelectorAll('[data-ru-action]')],page=el('remoteUpdatePage');
 if(!page)return;
 const KEY='noggy-tools-remote-update-origin',AUTH='noggy-tools-remote-update-session';
-let maintenance=false;let origin='',token='',ready=false,writes=false,loading=false,polling=false,job=null,companies={},push={},reg=null,subscription=null,epoch=0,pushBusy=false,catalogReady=false,syncing=false,syncError='',syncAt=0,remoteSync=null,codeRotation=false,authenticated=false,pandaAuto=false,pandaControl=false,pandaResume=null,pandaPause=false,pandaRepair=false;
+let maintenance=false;let origin='',token='',ready=false,writes=false,loading=false,polling=false,job=null,companies={},push={},reg=null,subscription=null,epoch=0,pushBusy=false,pushIssue='',catalogReady=false,syncing=false,syncError='',syncAt=0,remoteSync=null,codeRotation=false,authenticated=false,pandaAuto=false,pandaControl=false,pandaResume=null,pandaPause=false,pandaRepair=false;
 const labels={test:'Google接続テスト',map_test:'Map Rental接続テスト',audit:'公式掲載照合',company:'個別更新',all:'全社一括更新',all22:'一括更新',map_update:'Map Rental更新',maintenance_duplicates:'重複機材の調査',maintenance_prices:'価格調査',maintenance_apply:'選択内容の反映'};
 const pushLabels={pending:'通知送信中',sent:'通知サービス受付済み（端末到達は未確認）',not_registered:'通知未登録',failed:'通知送信失敗',expired:'通知の再登録が必要'};
 function validate(s){try{const u=new URL(s.trim());if(u.protocol!=='https:'||!/^([a-z0-9-]+\.)+ts\.net$/.test(u.hostname)||u.port||u.username||u.password||u.search||u.hash||!['/','/health'].includes(u.pathname))return '';return u.origin}catch{return ''}}
@@ -36,11 +36,18 @@ function render(){
  el('ruDisconnect').disabled=!token||loading;
  el('remoteUpdateSetup').disabled=loading||busy;
  el('ruAllLabel').textContent=Object.keys(companies).length?'全'+Object.keys(companies).length+'社一括更新':'全社一括更新';
- if(!supported()||!standalone())el('ruPushStatus').textContent='通知：ホーム画面に追加したNoggy Toolsで利用できます。';
- else if(Notification.permission==='denied')el('ruPushStatus').textContent='通知：OS設定で許可が必要です。';
- else if(push.error)el('ruPushStatus').textContent='通知：'+push.error;
- else if(push.registered&&subscription)el('ruPushStatus').textContent='通知：有効';
- else el('ruPushStatus').textContent='通知：自動登録待ち（OSの許可が必要な場合があります）';
+ const pushStatus=el('ruPushStatus');let pushText;
+ if(!supported()||!standalone())pushText='iPhone通知：ホーム画面に追加したNoggy Toolsで利用できます。';
+ else if(Notification.permission==='denied')pushText='iPhone通知：iPhoneの設定でNoggy Toolsの通知を許可してください。';
+ else if(Notification.permission==='default')pushText='iPhone通知：接続設定の「認証・接続確認」を押し、初回の通知を許可してください。';
+ else if(!ready)pushText='iPhone通知：Mac接続待ち';
+ else if(push.error)pushText='iPhone通知：'+push.error;
+ else if(!push.available)pushText='iPhone通知：Mac側の通知機能が未準備です。';
+ else if(pushBusy)pushText='iPhone通知：自動登録中';
+ else if(push.registered&&subscription&&pushSession===origin+token)pushText='iPhone通知：登録済み';
+ else if(pushIssue)pushText='iPhone通知：'+pushIssue+'（自動再試行）';
+ else pushText='iPhone通知：自動登録待ち';
+ if(pushStatus.textContent!==pushText)pushStatus.textContent=pushText;
  const state=syncing?'running':pending?(syncError?'failed':'running'):(job?.state||'idle');
  el('ruJobCard').dataset.state=state;
  el('ruSpinner').hidden=state!=='running';
@@ -166,14 +173,18 @@ let pushAttempt=0,pushSession='';
 async function ensurePush(){
  if(loading||!reg||!ready||!push.available||!supported()||!standalone()||Notification.permission!=='granted'||pushBusy||Date.now()-pushAttempt<15000)return;
  if(subscription&&push.registered&&pushSession===origin+token)return;
- pushAttempt=Date.now();pushBusy=true;
+ pushAttempt=Date.now();pushBusy=true;pushIssue='';const version=epoch,session=origin+token;let phase='通知情報の取得';render();
  try{
  const key=keyBytes(push.public_key);
  const oldKey=subscription?.options?.applicationServerKey;
  if(oldKey&&String(new Uint8Array(oldKey))!==String(key)){await subscription.unsubscribe();subscription=null}
  if(!subscription)subscription=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
- await api('/api/push/register',subscription.toJSON());push.registered=true;pushSession=origin+token;
- }catch(e){/* OS/browser permission is never overridden. */}
+ if(version!==epoch||session!==origin+token)return;
+ phase='Macへの通知登録';
+ await api('/api/push/register',subscription.toJSON());
+ if(version!==epoch||session!==origin+token)return;
+ push.registered=true;pushSession=session;
+ }catch(e){if(version===epoch&&session===origin+token)pushIssue=phase+'失敗'+(Number.isInteger(e?.status)?' (HTTP '+e.status+')':'');}
  finally{pushBusy=false;render()}
 }
 document.querySelector('[data-tab="4"]')?.addEventListener('click',poll);
