@@ -45,7 +45,29 @@ finishRow();
 const lines=defs.map(a=>a.map(d=>{font(ctx,size);const v=d.value??(d.key==='camera'||d.key==='dit'?honor(m[d.key],'氏'):m[d.key]);const valueMax=Math.min(d.w-d.l,d.contentW??(d.w-d.l))-10;if(d.label==='TEL'){const f=phone(ctx,v,valueMax,size);return {...d,lines:[f.text],fontSize:f.size}}let n=size;if(d.fit){while(n>9&&ctx.measureText(str(v)).width>valueMax){n-=.5;font(ctx,n)}}if(d.key==='dates')font(ctx,n,true);return {...d,lines:d.key==='dates'&&NoggyDates.first(m.shootRanges)?NoggyDates.displayLines(m.shootRanges,ctx,valueMax):wrap(ctx,v,valueMax),fontSize:n}}));const heights=lines.map(a=>Math.max(23,Math.max(...a.map(d=>d.lines.length*(d.fontSize+3)))+7));font(ctx,size);const sender=wrap(ctx,'発注者：'+str(m.sender),TW-12);const y=49+checkH+HEAD+mainH+heights.reduce((a,b)=>a+b,0);return {topWidths,top,phoneTop,checks,checkH,mainH,lines,heights,sender,y,lh}}
 function lineData(ctx,rows,meta,company,size){const map=Object.fromEntries(groups.map(g=>[g,[]]));
 function style(v,defaultBold){const pts=Number(v?.size);return {size:[8,9,10,11,12,14,16].includes(pts)?pts*4/3:size,bold:typeof v?.bold==='boolean'?v.bold:defaultBold,color:/^#[0-9a-f]{6}$/i.test(str(v?.color))?v.color:'#111111'}}
-function add(g,parts,id,max=HALF-14){let runs=[],width=0,maxSize=0;function flush(){if(!runs.length)return;map[g].push({runs,text:runs.map(r=>r.text).join(''),size:maxSize,h:maxSize+3,id});runs=[];width=0;maxSize=0}
+function add(g,parts,id,max=HALF-14){
+ if(g==='備考')return addWrapped(g,parts,id,max);
+ let runs=[];
+ function flush(){
+  if(!runs.length)return;
+  let factor=1;
+  for(let i=0;i<8;i++){
+   let width=0;
+   for(const r of runs){font(ctx,r.originalSize*factor,r.bold);width+=ctx.measureText(r.text).width}
+   if(width<=max)break;
+   factor*=max/width*.995;
+  }
+  let maxSize=0;
+  for(const r of runs){r.size=r.originalSize*factor;font(ctx,r.size,r.bold);r.width=ctx.measureText(r.text).width;maxSize=Math.max(maxSize,r.size)}
+  map[g].push({runs,text:runs.map(r=>r.text).join(''),size:maxSize,h:maxSize+3,id});runs=[];
+ }
+ for(const part of parts){
+  const st=part.style,lines=str(part.text).replace(/\r\n?/g,'\n').split('\n');
+  lines.forEach((line,i)=>{if(i)flush();if(!runs.length)line=line.trimStart();if(line)runs.push({...st,originalSize:st.size,text:line})});
+ }
+ flush();
+}
+function addWrapped(g,parts,id,max=HALF-14){let runs=[],width=0,maxSize=0;function flush(){if(!runs.length)return;map[g].push({runs,text:runs.map(r=>r.text).join(''),size:maxSize,h:maxSize+3,id});runs=[];width=0;maxSize=0}
 for(const part of parts){const st=part.style;font(ctx,st.size,st.bold);let run=null;for(const ch of str(part.text).replace(/\r\n?/g,'\n')){if(ch==='\n'){flush();run=null;continue}if(!runs.length&&/^\s$/.test(ch))continue;const next=run?run.text+ch:ch;const nextWidth=ctx.measureText(next).width,delta=nextWidth-(run?.width||0);if(runs.length&&width+delta>max){flush();run=null;if(/^\s$/.test(ch))continue}if(!run){run={...st,text:ch,width:ctx.measureText(ch).width};runs.push(run);width+=run.width}else{width+=delta;run.text=next;run.width=nextWidth}maxSize=Math.max(maxSize,st.size)}}flush()}
 rows.forEach((r,i)=>{if(!map[r.group]||r.group==='備考')throw Error('未分類の機材があります');const parts=[{text:(str(r.editedName).trim()||str(r.name))+' × '+(str(r.qty)||'—'),style:style(r.nameStyle,true)}];if(r.note)parts.push({text:(/^[\r\n]/.test(str(r.note))?'':'　')+str(r.note),style:style(r.noteStyle,false)});add(r.group,parts,i);if(r.memo)add(r.group,[{text:'  MEMO：'+str(r.memo),style:style(null,false)}],i)});if(str(meta.remarks))add('備考',[{text:meta.remarks,style:style(null,false)}],-1,TW-14);return map}
 const height=a=>a.reduce((n,l)=>n+l.h,0);
