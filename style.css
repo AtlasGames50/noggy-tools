@@ -605,3 +605,5 @@ input:not([type=range]):not([type=color]):not([type=checkbox]):not([type=radio])
 #listGroups .listItemHidden .listItemName b,#listGroups .listItemHidden .listItemDetails>small{opacity:.55}
 .listVisibilityButton[aria-pressed="false"]{background:#fff;color:#738398;border-style:dashed}
 #listGroups .listItemHidden .listVisibilityButton{opacity:1}
+
+#orderTable .orderNameCell{display:flex;align-items:center;gap:5px;min-width:0} #orderTable .orderNameCell .pick{flex:1;min-width:0;width:auto} #orderTable .orderNameCell .listVisibilityButton{flex:0 0 30px;width:30px;height:28px} #orderTable .orderItemHidden .pick,#orderTable .orderItemHidden input{opacity:.55} #orderTable .listVisibilityButton:disabled{opacity:.3}
