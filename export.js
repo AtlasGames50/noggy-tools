@@ -25,7 +25,7 @@ function draw(canvas,page,pageNo,pageCount,project,total,unknown,count,scale=1){
  ctx.fillStyle='#555555';ctx.fillRect(M,22,5,28);ctx.fillStyle=ink;font(ctx,23,true);text('機材オーダーシート',M+15,20,690);
  ctx.fillStyle=muted;font(ctx,11,true);text('案件名',M,71,65);ctx.fillStyle=ink;font(ctx,14,true);text(project||'—',M+65,69,680);
  ctx.textAlign='right';
- ctx.fillStyle=ink;font(ctx,15,true);text('合計 '+total,W-M,68,260);ctx.textAlign='left';
+ ctx.fillStyle=ink;font(ctx,15,true);if(total!==null)text('合計 '+total,W-M,68,260);ctx.textAlign='left';
  const head=page.head??HEAD,dates=page.dates||[];if(dates.length){ctx.fillStyle=tint;ctx.fillRect(M,89,tableW,dates.length*18+9);ctx.fillStyle=muted;font(ctx,12,true);text('使用日',M+10,96,66);ctx.fillStyle=ink;font(ctx,14,true);dates.forEach((v,i)=>text(v,M+78,94+i*18,tableW-90))}
  ctx.fillStyle='#e2e2e2';ctx.fillRect(M,head,tableW,TH);ctx.textBaseline='middle';ctx.lineWidth=.65;
  let x=M;for(let k=0;k<widths.length;k++){const w=widths[k];cellFont(ctx,labels[k],w-6,12,true);ctx.fillStyle=ink;ctx.textAlign=k===8?'left':'center';text(labels[k],k===8?x+6:x+w/2,head+TH/2,w-6);if(k)rule(x,head+5,x,head+TH-5,'#c8c8c8');x+=w}
