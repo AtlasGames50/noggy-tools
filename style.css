@@ -607,3 +607,5 @@ input:not([type=range]):not([type=color]):not([type=checkbox]):not([type=radio])
 #listGroups .listItemHidden .listVisibilityButton{opacity:1}
 
 #orderTable .orderNameCell{display:flex;align-items:center;gap:5px;min-width:0} #orderTable .orderNameCell .pick{flex:1;min-width:0;width:auto} #orderTable .orderNameCell .listVisibilityButton{flex:0 0 30px;width:30px;height:28px} #orderTable .orderItemHidden .pick,#orderTable .orderItemHidden input{opacity:.55} #orderTable .listVisibilityButton:disabled{opacity:.3}
+
+#orderSummary{display:flex;align-items:center;justify-content:space-between;gap:12px} #orderSummary [hidden]{display:none!important} #orderTotalVisibility{width:40px;height:36px;flex:0 0 40px} #orderTotalVisibility svg{width:22px;height:22px}
