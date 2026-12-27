@@ -1,0 +1,25 @@
+.taxBar{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:8px;align-items:end;margin-bottom:10px}
+.taxBar>*{min-width:0;width:100%;font-size:13px}
+.taxBar button{white-space:normal;line-height:1.35;min-height:42px;padding:6px}
+.taxDetails{border-bottom:1px solid var(--line);font-size:14px}
+.taxDetails summary{cursor:pointer;padding:14px 0}
+.taxDetails summary strong{float:right;font-variant-numeric:tabular-nums}
+.taxDetails small{color:#536579}
+.taxDetails .taxRow{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;background:#f3f6fa;color:var(--ink);border:none;text-align:left;padding:10px;margin:4px 0;width:100%;white-space:normal;height:auto;overflow-wrap:anywhere}
+#placeholder .acctCard[hidden],#taxImport [hidden]{display:none!important}
+#taxImport{width:min(94vw,590px);max-height:90dvh;box-sizing:border-box;overflow:hidden;font-size:14px;padding:14px}
+#taxImport .taxTop{display:flex;align-items:center;justify-content:space-between;gap:6px;flex:none}
+#taxImport .taxTop button{flex:none}
+#taxImport .taxScroll{min-height:0;overflow:auto;overscroll-behavior:contain}
+#taxImport p,#taxImport small,#taxImport [role=status]{font-size:12px;color:#475970;line-height:1.55;margin:6px 0 10px;overflow-wrap:anywhere}
+#taxImport section{padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#taxImport a{display:inline-block;color:#165baf;padding:10px}
+#taxImport summary{cursor:pointer;padding:8px 0}
+#taxImport label{display:block;font-size:12px;color:#334b63;min-width:0}
+#taxImport input:not([type=checkbox]),#taxImport select,#taxImport textarea{box-sizing:border-box;display:block;min-width:0;width:100%;max-width:100%;font:inherit;font-size:16px;color:var(--ink);background:white;border:1px solid #cdd7e1;border-radius:8px;min-height:40px;padding:7px;margin:4px 0 8px}
+#taxImport .taxBar{margin:0;grid-template-columns:1fr 1.1fr}
+#taxImport .taxEntry{background:#f4f7fb;border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px}
+#taxImport .taxEntry:has(:checked[type=checkbox]){border-color:#2774c2;background:#eef6ff}
+#taxImport .taxCheck{display:flex;align-items:center;gap:8px;min-height:38px;font-size:14px;font-weight:bold}
+#taxImport input[type=checkbox]{width:21px;height:21px}
+#taxImport .taxWarn{color:#9f4513}
