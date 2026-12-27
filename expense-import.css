@@ -23,3 +23,12 @@
 #taxImport .taxCheck{display:flex;align-items:center;gap:8px;min-height:38px;font-size:14px;font-weight:bold}
 #taxImport input[type=checkbox]{width:21px;height:21px}
 #taxImport .taxWarn{color:#9f4513}
+#placeholder .passShortcut{margin:0 0 10px;width:100%}
+.railPasses .passItem,.railPasses form,.railPasses label{display:grid;gap:6px;min-width:0;overflow-wrap:anywhere;font-size:13px}
+.railPasses form{gap:12px;margin-top:12px}
+.railPasses .passItem{border-top:1px solid var(--line);padding:12px 0}
+.railPasses .passItem strong{font-size:16px}
+.railPasses .passPair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:10px}
+#placeholder .railPasses input,#placeholder .railPasses select{width:100%;box-sizing:border-box;min-width:0;min-height:42px;font-size:16px}
+.railPasses [role=alert]{color:#a13421;margin:0}
+#taxImport .passHint:not(:empty){background:#def3ee;color:#15554c;font-size:13px;padding:8px;border-radius:8px;margin:6px 0;overflow-wrap:anywhere}

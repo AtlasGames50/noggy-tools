@@ -138,13 +138,28 @@ window.NoggyImport=(()=>{
    });
   }};
  }
+ function passHint(passes,card,date,route){
+  if(!date||!card)return '';
+  const norm=s=>stationName(s.normalize('NFKC').replace(/\s/g,'').replace(/駅$/,''));
+  const trip=route.split('→').map(norm);
+  if(trip.length!==2||trip.some(x=>!x))return '';
+  return passes.filter(p=>p.card===card&&p.start<=date&&date<=p.end).map(p=>{
+   const stops=new Set([p.from,p.to,...p.via.split(/[、,，→／/]/)].map(norm));
+   const hits=trip.filter(s=>stops.has(s));
+   if(!hits.length)return '';
+   return (hits.length===2?'両駅が定期の登録駅':'定期の登録駅：'+hits[0])+'（'+p.from+' ↔ '+p.to+(p.line?'・'+p.line:'')+'）';
+  }).filter(Boolean).join(' ／ ');
+ }
  function start({state,year,rateFor,categories,blank,esc,validDate,commitRows}){
   const d=document.createElement('dialog');d.id='taxImport';d.setAttribute('aria-label','領収書・IC履歴の取り込み');
   const y=year==='all'?new Date().getFullYear():year;
+  const passes=state.master.railPasses||[];
+  const cards=[...new Set(passes.map(p=>p.card))];
   d.innerHTML=`<div class="taxTop"><strong>領収書・IC履歴</strong><button class="quiet" id="done">閉じる</button></div>
    <div class="taxScroll"><p>PDF・JPEG・PNGなど、各10MBまで。読取用プログラムをネットから取得し、端末内で解析します。原本は登録時に既存の保存・同期設定に従います。</p>
    <div class="taxBar"><label>形式<select id="mode"><option value="auto">自動判別</option><option value="receipt">領収書</option><option value="rail">鉄道のみ</option></select></label>
    <label>IC履歴の利用年<input type="number" id="icYear" value="${y}" min="2000" max="2099"></label></div>
+   ${passes.length?'<label>定期区間の照合<select id="passCard"><option value="">照合しない</option>'+cards.map(c=>'<option '+(cards.length===1?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label><p>利用日に有効な定期の登録駅を表示します。金額は履歴の差額のままです。</p>':''}
    <div class="taxBar"><button class="primary" id="pick">写真・PDFを選択</button><button id="camera" class="quiet">撮影</button></div>
    <input hidden type="file" multiple accept="image/jpeg,image/png,image/heic,image/heif,application/pdf" id="files"><input hidden type="file" accept="image/*" capture="environment" id="photo">
    <button class="quiet" id="fullRate" hidden>チェックした行を事業割合100%にする</button><div id="groups"></div></div>
@@ -162,6 +177,7 @@ window.NoggyImport=(()=>{
   d.oncancel=e=>{e.preventDefault();q('done').click()};
   q('done').onclick=()=>{if(!originals.size&&!busy||confirm('未登録の読み取り結果を破棄して閉じますか？'))d.close()};
   d.onclose=()=>{engine?.frame.remove();d.remove()};
+  if(q('passCard'))q('passCard').onchange=()=>d.querySelectorAll('.taxEntry').forEach(el=>el.updatePass?.());
   function entry(r,id){
    const el=document.createElement('div');el.className='taxEntry';el.dataset.source=id;
    const opts=(arr,v)=>arr.map(x=>'<option '+(x===v?'selected':'')+'>'+esc(x)+'</option>').join('');
@@ -176,6 +192,12 @@ window.NoggyImport=(()=>{
     <label>申告科目<select name="category" required><option value="">選択してください</option>${opts(categories,r.category)}</select></label>
     <label>支払方法<select name="method"><option value="">未選択</option>${opts([...new Set([...state.master.payments,...(r.method?[r.method]:[])])],r.method)}</select></label>`;
    el.querySelector('[name=category]').onchange=e=>el.querySelector('[name=rate]').value=rateFor(e.target.value);
+   if(q('passCard')&&r.method==='交通系ICカード'){
+    const hint=document.createElement('div');hint.className='passHint';
+    el.querySelector('small').after(hint);
+    el.updatePass=()=>{hint.textContent=passHint(passes,q('passCard').value,el.querySelector('[name=date]').value,el.querySelector('[name=content]').value)};
+    el.addEventListener('input',el.updatePass);el.updatePass();
+   }
    return el;
   }
   async function load(input){

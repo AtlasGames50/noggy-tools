@@ -79,7 +79,7 @@ const status=(v)=>'<span class="acctStatus '+(v==='済'?'acctDone':'')+'">'+esc(
 const metric=(label,value)=>'<div class="acctMetric"><small>'+esc(label)+'</small><strong>'+money(value)+'</strong></div>';
 const item=(label,v)=>'<div><small>'+esc(label)+'</small><span>'+esc(v??'—')+'</span></div>';
 const opt=(v,label,selected)=>'<option value="'+esc(v)+'"'+(String(v)===String(selected)?' selected':'')+'>'+esc(label)+'</option>';
-function render(){if(!root)return;const y=new Set([today().slice(0,4),'2027',...['sales','expenses','advances'].flatMap(k=>state[k].map(r=>recordYear(k,r))).filter(Boolean)]);$('acctYear').innerHTML=opt('all','全年',year)+[...y].sort().reverse().map(v=>opt(v,v+'年',year)).join('');$('acctYear').value=year;$('acctYear').hidden=active==='master';$('acctAdd').hidden=!['sales','expenses','advances'].includes(active);if($('menuExpenseAdd'))$('menuExpenseAdd').disabled=$('acctAdd').hidden||loadFailed;root.querySelectorAll('[data-acct-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.acctTab===active)));const b=$('acctBody');if(active==='summary'){renderSummary(b);return}if(active==='master'){renderMaster(b);return}const rows=filter(active),a=aggregate(filter('sales'),filter('expenses'),filter('advances'));let header=active==='sales'?metric('売上（税抜人件費・機材費）',a.allSales)+metric('未入金請求額',a.unpaid):active==='expenses'?metric('支払金額',sum(rows,r=>num(r.amount)))+metric('経費計上額',a.expenses):metric('立替合計',a.advance)+metric('未精算',a.unsettledAdvance);b.innerHTML='<div class="acctMetrics">'+header+'</div><div class="acctListHead"><h2>'+tabs.find(t=>t[0]===active)[1]+'</h2><small>'+rows.length+'件</small></div>'+ (rows.length?rows.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(recordCard).join(''):'<p class="acctEmpty">記録はありません。「＋ 追加」から入力してください。</p>');
+function render(){if(!root)return;const y=new Set([today().slice(0,4),'2027',...['sales','expenses','advances'].flatMap(k=>state[k].map(r=>recordYear(k,r))).filter(Boolean)]);$('acctYear').innerHTML=opt('all','全年',year)+[...y].sort().reverse().map(v=>opt(v,v+'年',year)).join('');$('acctYear').value=year;$('acctYear').hidden=active==='master';$('acctAdd').hidden=!['sales','expenses','advances'].includes(active);if($('menuExpenseAdd'))$('menuExpenseAdd').disabled=$('acctAdd').hidden||loadFailed;root.querySelectorAll('[data-acct-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.acctTab===active)));const b=$('acctBody');if(active==='summary'){renderSummary(b);return}if(active==='master'){renderMaster(b);mountPasses(b);return}const rows=filter(active),a=aggregate(filter('sales'),filter('expenses'),filter('advances'));let header=active==='sales'?metric('売上（税抜人件費・機材費）',a.allSales)+metric('未入金請求額',a.unpaid):active==='expenses'?metric('支払金額',sum(rows,r=>num(r.amount)))+metric('経費計上額',a.expenses):metric('立替合計',a.advance)+metric('未精算',a.unsettledAdvance);b.innerHTML='<div class="acctMetrics">'+header+'</div><div class="acctListHead"><h2>'+tabs.find(t=>t[0]===active)[1]+'</h2><small>'+rows.length+'件</small></div>'+ (rows.length?rows.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(recordCard).join(''):'<p class="acctEmpty">記録はありません。「＋ 追加」から入力してください。</p>');
  if(active==='expenses'&&!loadFailed&&window.NoggyImport){
   b.insertAdjacentHTML('afterbegin','<div class="taxBar"><button type="button" class="primary" id="taxRead">領収書・IC履歴を読み込む</button><select aria-label="申告科目で絞り込む" id="taxFilter">'+opt('','全科目','')+categories(rows).map(c=>opt(c,c,'')).join('')+'</select></div>');
   const cards=[...b.querySelectorAll('article')], ordered=rows.slice().sort((a,b)=>b.date.localeCompare(a.date));
@@ -88,6 +88,8 @@ function render(){if(!root)return;const y=new Set([today().slice(0,4),'2027',...
    b.querySelector('.acctListHead small').textContent=subset.length+'件';
    b.querySelector('.acctMetrics').innerHTML=metric('支払金額',sum(subset,r=>num(r.amount)))+metric('経費計上額',sum(subset,costCalc));
   };
+  $('taxRead').parentElement.insertAdjacentHTML('afterend','<button class="quiet passShortcut" id="openPasses">定期区間の管理（'+(state.master.railPasses||[]).length+'件）</button>');
+  $('openPasses').onclick=()=>{active='master';render();b.scrollTop=0};
   $('taxRead').onclick=()=>NoggyImport.start({state,year,rateFor,categories:categories(),blank,esc,validDate,commitRows(rows){
    const next=clone(state);for(const {kind,row} of rows)next[kind].push(row);
    if(!commit(next))return false;
@@ -101,6 +103,61 @@ function recordCard(r){const sale=active==='sales',c=sale?saleCalc(r):null,title
 function renderSummary(b){const sales=filter('sales'),expenses=filter('expenses'),advances=filter('advances'),a=aggregate(sales,expenses,advances);b.innerHTML='<section class="acctCard receiptExportCard"><div class="receiptHead"><h2>領収書の一括出力</h2><small>'+esc(year==='all'?'全年':year+'年')+'</small></div><button id="acctReceiptExport" type="button" class="quiet">選択年度の領収書をZIP保存</button><p id="acctReceiptExportStatus" class="muted" role="status"></p></section><p class="acctNote">売上の年区分：振込日、未入金は支払期日（未入力時は請求日）。経費・立替は日付で集計。</p><div class="acctMetrics">'+metric('売上合計（入金済・税抜人件費・機材費）',a.paidSales)+metric('経費合計',a.expenses)+metric('売上 − 経費（参考）',a.paidSales-a.expenses)+metric('売上合計（未入金含）',a.allSales)+metric('請求金額合計（入金済）',a.paidInvoice)+metric('請求金額合計（未入金含）',a.allInvoice)+metric('入金額',a.received)+metric('未入金合計（請求額）',a.unpaid)+metric('源泉徴収額（入金済）',a.withheld)+metric('未精算立替金',a.unsettledAdvance)+'</div>'+summaryRows(expenses)+'<p class="acctNote">参考集計です。確定申告上の所得額・税額を確定するものではありません。立替記録は経費合計に含めません。</p>'}
 function field(k,label,v='',mode='text'){return '<label><span>'+esc(label)+'</span><input data-field="'+k+'" type="'+(mode==='date'?'date':'text')+'" '+(mode==='date'?'':'inputmode="'+mode+'" autocomplete="off"')+' value="'+esc(v)+'"></label>'}
 function select(k,label,values,v){const all=[...new Set([...values,...(v&&!values.includes(v)?[v]:[])])];return '<label><span>'+esc(label)+'</span><select data-field="'+k+'">'+opt('','選択',v)+all.map(x=>opt(x,x,v)).join('')+'</select></label>'}
+function mountPasses(body){
+ const passes=state.master.railPasses||[];
+ const card=document.createElement('section');
+ card.className='acctCard railPasses';
+ body.prepend(card);
+ function list(){
+  card.innerHTML=`<div class="receiptHead"><h2>定期区間</h2><button type="button" class="primary" id="passNew">＋ 登録</button></div>
+  <p class="acctNote">IC履歴の読み込み時に利用日と登録駅を照合します。更新時は「継続」で次の期間を追加できます。</p>`+
+  passes.map((p,i)=>`<div class="passItem"><small>${esc(p.card)}　${p.end<today()?'期限切れ':p.start>today()?'利用開始前':'有効期間内'}</small>
+   <strong>${esc(p.from)} ↔ ${esc(p.to)}</strong>
+   <span>${esc([p.line,p.via].filter(Boolean).join(' ／ '))}</span>
+   <span>${esc(p.start)} 〜 ${esc(p.end)}</span>
+   <div class="acctActions"><button class="quiet" data-renew="${i}">継続</button><button class="quiet" data-change="${i}">編集</button><button class="quiet acctDelete" data-remove="${i}">削除</button></div></div>`).join('');
+ }
+ function form(i,renew=false){
+  const old=passes[i],p=old?{...old}:{card:'PASMO',start:today()};
+  if(renew){
+   const day=new Date(p.end+'T00:00:00Z');day.setUTCDate(day.getUTCDate()+1);
+   p.start=day.toISOString().slice(0,10);p.end='';i=undefined;
+  }
+  const input=(name,title,type='text',optional=false)=>`<label>${title}<input name="${name}" type="${type}" value="${esc(p[name]||'')}" ${optional?'':'required'} maxlength="120"></label>`;
+  card.innerHTML=`<h2>定期区間の${renew?'継続':old?'編集':'登録'}</h2><form id="passForm">
+  <label>交通系IC<select name="card">${['PASMO','Suica','その他'].map(v=>opt(v,v,p.card)).join('')}</select></label>
+  <div class="passPair">${input('from','出発駅')}${input('to','到着駅')}</div>
+  ${input('line','路線名（任意）','text',true)}
+  ${input('via','経由駅・途中駅（任意、読点で区切る）','text',true)}
+  <div class="passPair">${input('start','有効開始日','date')}${input('end','有効終了日','date')}</div>
+  <p role="alert"></p><div class="acctActions"><button type="button" class="quiet" id="passCancel">キャンセル</button><button type="submit" class="primary">保存</button></div></form>`;
+  $('passCancel').onclick=list;
+  $('passForm').onsubmit=e=>{
+   e.preventDefault();
+   const data=Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,v.trim()]));
+   const error=msg=>card.querySelector('[role=alert]').textContent=msg;
+   const norm=s=>s.normalize('NFKC').replace(/\s/g,'').replace(/駅$/,'');
+   if(!norm(data.from)||!norm(data.to)||norm(data.from)===norm(data.to))return error('異なる出発駅と到着駅を入力してください。');
+   if(!validDate(data.start)||!validDate(data.end)||data.end<data.start)return error('有効期間を確認してください。');
+   if(passes.some((v,j)=>i!==j&&v.card===data.card&&v.line===data.line&&v.via===data.via&&[v.from,v.to].map(norm).sort().join('|')===[data.from,data.to].map(norm).sort().join('|')&&v.start<=data.end&&data.start<=v.end))return error('同じ定期区間の有効期間が重複しています。');
+   const next=clone(state);next.master.railPasses??=[];
+   next.master.railPasses[i??passes.length]=data;
+   if(commit(next))render();
+  };
+  body.scrollTop=0;
+ }
+ card.onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='passNew')form();
+  if(b.dataset.change!==undefined)form(Number(b.dataset.change));
+  if(b.dataset.renew!==undefined)form(Number(b.dataset.renew),true);
+  if(b.dataset.remove!==undefined&&confirm('定期区間を削除しますか？ 登録済みの経費は残ります。')){
+   const next=clone(state);next.master.railPasses.splice(Number(b.dataset.remove),1);
+   if(commit(next))render();
+  }
+ };
+ list();
+}
 function renderMaster(b){b.innerHTML='<section class="acctCard"><h2>経費項目・按分割合</h2><p class="acctNote">空欄は記録ごとに設定。変更は新規記録に適用します。</p>'+state.master.categories.map((r,i)=>'<div class="acctMasterRow"><span>'+esc(canonical(r.name))+'</span><input type="text" inputmode="decimal" aria-label="'+esc(r.name)+'の按分割合" data-rate="'+i+'" value="'+esc(r.rate)+'"><span>%</span><button class="quiet" '+(standard.includes(canonical(r.name))?'disabled aria-label="標準科目"':'')+' data-master-delete="categories" data-index="'+i+'">×</button></div>').join('')+'<div class="acctMasterAdd"><input id="acctNewCategory" type="text" placeholder="項目名" aria-label="追加する項目"><button class="quiet" data-master-add="categories">追加</button></div></section>'+[['payments','支払方法'],['receipts','入金方法'],['contents','内容の定型文']].map(([k,label])=>'<section class="acctCard"><h2>'+label+'</h2>'+state.master[k].map((v,i)=>'<div class="acctSummaryRow"><span>'+esc(v)+'</span><button class="quiet" data-master-delete="'+k+'" data-index="'+i+'">×</button></div>').join('')+'<div class="acctMasterAdd"><input type="text" id="acctNew'+k+'" aria-label="追加する'+label+'" placeholder="'+label+'"><button class="quiet" data-master-add="'+k+'">追加</button></div></section>').join('')}
 function blank(k){return k==='sales'?{date:today(),dueDate:'',paidDate:'',client:'',project:'',invoice:'',labor:'',equipment:'0',advance:'0',advanceInclusive:true,serviceTax:'',received:'',withholding:'未確認',withheld:'',method:state.master.receipts[0]||'',note:'後日精算'}:{date:today(),category:'',content:'',amount:'',rate:'',method:'',note:'',settled:k==='advances'?'未':'経費'}}
 function receiptFields(){
