@@ -77,7 +77,7 @@ window.NoggyImport=(()=>{
     clear();
    }
    if(origin)unread++;
-   return {rows,info:'鉄道 '+rows.length+'件 ／ 除外 '+skipped+'件 ／ 判別不可 '+unread+'件。差額が読める乗車のみ表示します。年・区間・運賃をご確認ください。'};
+   return {rail:true,rows,info:'鉄道 '+rows.length+'件 ／ 除外 '+skipped+'件 ／ 判別不可 '+unread+'件。差額が読める乗車のみ表示します。年・区間・運賃をご確認ください。'};
   }
   const t=lines.join('\n'), totals=lines.map(l=>l.replaceAll(' ','')).filter(l=>/^(?:総合計|合計金額|ご請求金額|お支払金額|領収金額|合計|税込合計|お買上計|GrandTotal|Total)[:：税込()¥￥]*[\d,]+円?$/i.test(l));
   const amount=/USD|CNY|EUR|\$|元\b/i.test(t)||!totals.length?'':totals.at(-1).replace(/\D/g,'');
@@ -156,7 +156,7 @@ window.NoggyImport=(()=>{
   const passes=state.master.railPasses||[];
   const cards=[...new Set(passes.map(p=>p.card))];
   d.innerHTML=`<div class="taxTop"><strong>領収書・IC履歴</strong><button class="quiet" id="done">閉じる</button></div>
-   <div class="taxScroll"><p>PDF・JPEG・PNGなど、各10MBまで。読取用プログラムをネットから取得し、端末内で解析します。原本は登録時に既存の保存・同期設定に従います。</p>
+   <div class="taxScroll"><button type="button" class="quiet" id="inboxGet">ChatGPTの受信箱を確認</button><div id="inboxList"></div><p>PDF・JPEG・PNGなど、各10MBまで。読取用プログラムをネットから取得し、端末内で解析します。原本は登録時に既存の保存・同期設定に従います。</p>
    <div class="taxBar"><label>形式<select id="mode"><option value="auto">自動判別</option><option value="receipt">領収書</option><option value="rail">鉄道のみ</option></select></label>
    <label>IC履歴の利用年<input type="number" id="icYear" value="${y}" min="2000" max="2099"></label></div>
    ${passes.length?'<label>定期区間の照合<select id="passCard"><option value="">照合しない</option>'+cards.map(c=>'<option '+(cards.length===1?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label><p>利用日に有効な定期の登録駅を表示します。金額は履歴の差額のままです。</p>':''}
@@ -175,7 +175,7 @@ window.NoggyImport=(()=>{
   d.onchange=refresh;
   q('fullRate').onclick=()=>{for(const el of selected())el.querySelector('[name=rate]').value='100'};
   d.oncancel=e=>{e.preventDefault();q('done').click()};
-  q('done').onclick=()=>{if(!originals.size&&!busy||confirm('未登録の読み取り結果を破棄して閉じますか？'))d.close()};
+  q('done').onclick=()=>{if(!originals.size&&!busy&&!selected().length||confirm('未登録の読み取り結果を破棄して閉じますか？'))d.close()};
   d.onclose=()=>{engine?.frame.remove();d.remove()};
   if(q('passCard'))q('passCard').onchange=()=>d.querySelectorAll('.taxEntry').forEach(el=>el.updatePass?.());
   function entry(r,id){
@@ -199,6 +199,103 @@ window.NoggyImport=(()=>{
     el.addEventListener('input',el.updatePass);el.updatePass();
    }
    return el;
+  }
+  const online=async(action,payload)=>{
+   if(!navigator.onLine)throw Error('オフラインです。端末内の読み取りは使えます。');
+   if(!window.NoggyExpenseOnline)throw Error('共有機能を読み込み中です。再度お試しください。');
+   return window.NoggyExpenseOnline(action,payload);
+  };
+  function draft(raw){
+   const text=x=>typeof x==='string'?x.slice(0,350):'';
+   return {date:validDate(text(raw.date))?raw.date:'',category:categories.includes(raw.category)?raw.category:'',
+    content:text(raw.content),amount:Number.isSafeInteger(raw.amount)&&raw.amount>0?String(raw.amount):'',
+    hint:'AI候補　'+text(raw.hint),method:raw.method==='交通系ICカード'?raw.method:''};
+  }
+  const imported=new Set(history.map(x=>x.inboxKey).filter(Boolean));
+  const localRefs=new Map();
+  async function inbox(){
+   if(busy)return;
+   const area=q('inboxList');
+   if(area.querySelector('.taxEntry')&&!confirm('受信箱の未保存の編集を破棄して再取得しますか？'))return;
+   lock(true);status.textContent='受信中…';
+   try{
+    const items=await online('list');
+    area.replaceChildren();
+    for(const item of items){
+     const group=document.createElement('section');
+     const title=document.createElement('strong');
+     title.textContent=new Date(item.created_at).toLocaleDateString('ja-JP')+(item.drafts?'　仕分け候補':'　依頼中');
+     group.append(title);
+     const remove=document.createElement('button');remove.className='quiet';remove.textContent='受信箱から削除';
+     remove.onclick=async()=>{
+      if(busy||!confirm('この依頼と候補を削除しますか？ 登録済みの経費は残ります。'))return;
+      lock(true);try{await online('remove',{id:item.id});group.remove()}catch(e){status.textContent=e.message}finally{lock(false)}
+     };
+     group.append(remove);
+     const source='chat-'+item.id;
+     if(item.drafts){
+      const ref=item.source_hash&&await window.NoggySyncStorage?.read('noggy-receipt-'+item.source_hash);
+      if(ref?.blob&&NoggyReceipts.valid(ref.ref)&&ref.ref.id===item.source_hash){
+       localRefs.set(source,ref.ref);
+       const view=document.createElement('button');view.className='quiet';view.textContent='原本を見る';
+       view.onclick=()=>NoggyReceipts.open(ref.ref).catch(e=>status.textContent=e.message);group.append(view);
+      }else group.insertAdjacentHTML('beforeend','<p>原本は添付されません。必要に応じて登録後に添付してください。</p>');
+      if(saved.has(item.source_hash))group.insertAdjacentHTML('beforeend','<p class="taxWarn">同じ原本の登録があります。</p>');
+      let n=0;
+      item.drafts.forEach((r,i)=>{
+       const key=item.id+':'+i;if(imported.has(key))return;
+       const el=entry(draft(r),source);el.dataset.inboxKey=key;group.append(el);n++;
+      });
+      if(!n)group.append('すべて登録済み');
+     }else group.insertAdjacentHTML('beforeend','<p>Supabaseを接続したChatGPTで「Noggy Toolsの仕分け待ちを解析して」と依頼してください。</p>');
+     area.append(group);
+    }
+    status.textContent=items.length?'確認した行を選択':'受信箱は空です';
+   }catch(e){status.textContent=e.message}finally{lock(false)}
+  }
+  q('inboxGet').onclick=inbox;
+  function aiActions(box,area,results,all,id){
+   const panel=document.createElement('details');
+   panel.innerHTML='<summary>オンライン仕分け</summary><p>「読取テキストを修正」で送信前に不要な情報を消せます。原本画像は送信しません。</p><div class="taxBar"><button class="primary" type="button">AIで解析</button><button class="quiet" type="button">ChatGPTに依頼</button></div><p>AIで解析はOpenAI APIを利用します（別料金）。ChatGPTに依頼は共有DBに保存し、別途ChatGPTで処理を依頼する方式です。</p><p role="status"></p>';
+   box.insertBefore(panel,all);
+   const [analyze,queue]=panel.querySelectorAll('button'),message=panel.querySelector('[role=status]');
+   async function run(direct){
+    if(busy)return;
+    const text=area.value.trim(),year=q('icYear').value;
+    if(!text||text.length>15500||!/^20\d{2}$/.test(year)){message.textContent='読取テキスト（1〜15,500文字）と利用年を確認してください。';return}
+    if(!confirm(direct?'読取テキストをOpenAI APIに送信します。利用料が発生します。解析しますか？':'読取テキストを本人用の共有DBに保存します。ChatGPTで依頼すると解析されます。送信しますか？'))return;
+    lock(true);message.textContent='処理中…';analyze.disabled=queue.disabled=true;
+    try{
+     const data=parse(text,q('mode').value,year),rail=data.rail;
+     if(!direct){
+      await NoggyReceipts.add(originals.get(id));
+      await online('submit',{text:JSON.stringify({year,rail:!!rail,text}),hash:id});
+      message.textContent='依頼を保存しました。ChatGPTで「Noggy Toolsの仕分け待ちを解析して」と送ってください。候補は受信箱に届きます。';return;
+     }
+     const response=await online('analyze',{text,year,rail:!!rail});
+     if(response?.error==='missing_key')throw Error('APIキー未設定です。「ChatGPTに依頼」は利用できます。');
+     if(!response?.rows?.length)throw Error('候補を取得できません。読取結果は変更していません。');
+     let rows=response.rows.map(draft);
+     if(rail){
+      // Never let the model introduce unverified fares or ignored transactions.
+      const remaining=rows.slice();
+      rows=data.rows.map(r=>{
+       const i=remaining.findIndex(x=>x.date===r.date&&x.amount===r.amount);
+       if(i<0)return r;
+       const x=remaining.splice(i,1)[0];
+       return {...r,hint:r.hint+(x.content&&x.content!==r.content?' ／ AI区間候補：'+x.content:'')};
+      });
+     }
+     if(!rows.length)throw Error('差額を確認できる鉄道利用がありません。');
+     const total=rows.reduce((a,x)=>a+Number(x.amount),0);
+     const original=data.rows.reduce((a,x)=>a+Number(x.amount),0);
+     if(!confirm('候補 '+rows.length+'件・合計 '+total.toLocaleString()+'円'+(original&&original!==total?'（読取額 '+original.toLocaleString()+'円と不一致）':'')+'。この原本の編集を候補に置き換えますか？'))return;
+     results.replaceChildren(...rows.map(r=>entry(r,id)));all.hidden=rows.length<2;
+     box.querySelector('details+p').textContent=rail?data.info:'AI候補　合計 '+total.toLocaleString()+'円';
+     message.textContent='原本と明細の合計・用途を確認してください。';
+    }catch(e){message.textContent=e.message}finally{if(message.textContent==='処理中…')message.textContent='';analyze.disabled=queue.disabled=false;lock(false)}
+   }
+   analyze.onclick=()=>run(true);queue.onclick=()=>run(false);
   }
   async function load(input){
    const files=Array.from(input.files);input.value='';if(busy||!files.length)return;
@@ -229,6 +326,7 @@ window.NoggyImport=(()=>{
        all.hidden=data.rows.length<2;results.replaceChildren(...data.rows.map(r=>entry(r,id)));
        refresh();
       };
+      aiActions(box,area,results,all,id);
       box.querySelector('button').onclick=()=>{if(!results.children.length||confirm('このファイルの編集内容を読取テキストから作り直しますか？'))show()};
       try{engine??=reader();area.value=await engine.read(file,pdf)}catch{engine.frame.remove();engine=null}
       if(!d.open)return;
@@ -254,8 +352,8 @@ window.NoggyImport=(()=>{
     const {kind,date,category,amount,rate,content,method}=values;
     if(!validDate(date)||!content){status.textContent='日付と内容を確認してください';el.scrollIntoView();return}
     const id=el.dataset.source;
-    if(saved.has(id)||[...history,...batch.map(b=>b.row)].some(x=>x.date===date&&Number(x.amount)===Number(amount)))possible=true;
-    batch.push({kind,id,row:{...blank(kind),id:crypto.randomUUID(),date,category,amount,rate,content,method}});
+    if(saved.has(localRefs.get(id)?.id||id)||[...history,...batch.map(b=>b.row)].some(x=>x.date===date&&Number(x.amount)===Number(amount)))possible=true;
+    batch.push({kind,id,row:{...blank(kind),...(el.dataset.inboxKey?{inboxKey:el.dataset.inboxKey}:{}),id:crypto.randomUUID(),date,category,amount,rate,content,method}});
    }
    if(!batch.length||possible&&!confirm('登録済みの原本または同日・同額の明細があります。重複していないことを確認しましたか？'))return;
    if(!confirm(batch.length+'件を保存します。未選択の行は破棄されます。よろしいですか？'))return;
@@ -263,6 +361,10 @@ window.NoggyImport=(()=>{
    try{
     const refs=new Map();
     for(const b of batch){
+     if(b.row.inboxKey){
+      if(localRefs.has(b.id))b.row.receipts=[localRefs.get(b.id)];
+      continue;
+     }
      if(!refs.has(b.id))refs.set(b.id,await NoggyReceipts.add(originals.get(b.id)));
      b.row.receipts=[refs.get(b.id)];
     }

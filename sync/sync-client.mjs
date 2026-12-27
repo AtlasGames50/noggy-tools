@@ -105,6 +105,22 @@ window.NoggyReceiptCloud=async()=>{
  const owner=await authorize();if(owner!==meta.owner)throw Error('共有アカウントが異なります');
  const c=await connect();return {owner,bucket:c.storage.from('noggy-receipts')};
 };
+// Reuse the account that owns the current sync session.
+window.NoggyExpenseOnline=async(action,payload={})=>{
+ if(!meta?.enabled||!meta.owner)throw Error('端末共有にログインしてください。');
+ const owner=await authorize();
+ if(owner!==meta.owner)throw Error('共有アカウントが異なります。');
+ const c=await connect(),table=()=>c.from('noggy_expense_inbox');
+ let res;
+ if(action==='list')res=await table().select('id,created_at,source_hash,drafts').eq('owner_id',owner).order('created_at',{ascending:false}).limit(100);
+ else if(action==='submit')res=await table().insert({request_text:payload.text,source_hash:payload.hash});
+ else if(action==='remove')res=await table().delete().eq('owner_id',owner).eq('id',payload.id);
+ else if(action==='analyze')res=await c.functions.invoke('noggy-expense-ai',{body:payload});
+ else throw Error('未対応の操作です');
+ if(res.error)throw Error(res.error.code==='23505'?'依頼済みです。受信箱を確認してください。':'通信できません。ログインと接続を確認してください。');
+ if(meta?.owner!==owner||!meta.enabled)throw Error('共有アカウントを確認してください。');
+ return res.data;
+};
 const api={authorize,async read(){
  const c=await connect();
  try{await refreshDeviceNames(c)}catch{deviceNames=Object.create(null)}
