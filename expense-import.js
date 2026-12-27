@@ -1,6 +1,15 @@
 'use strict';
 window.NoggyImport=(()=>{
  const clean=s=>s.normalize('NFKC').replace(/[ \t　]+/g,' ').trim();
+ // Only expand known IC labels. Names such as 都立大学 and 市川 keep their first character.
+ const stationLabels=new Map([
+  ['地六本木','六本木'],['地恵比寿','恵比寿'],['地新橋','新橋'],
+  ['六本木一','六本木一丁目'],['地六本木一','六本木一丁目'],['地六本木一丁目','六本木一丁目'],
+  ['都新橋','新橋'],['都中延','中延'],['都五反田','五反田'],['都六本木','六本木'],
+  ['市新横','新横浜'],['市新横浜','新横浜'],['市仲町','仲町台'],['市仲町台','仲町台'],
+  ['東急新横','新横浜'],['東急新横浜','新横浜'],['東急大井','大井町'],['東急大井町','大井町']
+ ]);
+ const stationName=label=>stationLabels.get(label)??label;
  function suggest(s){
   for(const [re,c] of [
    [/パーマセル|養生テープ|乾電池|ケーブル|コピー用紙/,'消耗品費'],
@@ -63,7 +72,7 @@ window.NoggyImport=(()=>{
     }
     const amount=debit?debit[1].replaceAll(',',''):'';
     if(date&&station.test(origin)&&station.test(destination)&&Number(amount)>0){
-     rows.push({date,content:origin+' → '+destination,category:'旅費交通費',amount,method:'交通系ICカード',hint:'鉄道運賃（差額）'});
+     rows.push({date,content:stationName(origin)+' → '+stationName(destination),category:'旅費交通費',amount,method:'交通系ICカード',hint:'鉄道運賃（差額）'});
     }else unread++;
     clear();
    }
