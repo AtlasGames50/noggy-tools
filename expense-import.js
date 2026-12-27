@@ -13,30 +13,62 @@ window.NoggyImport=(()=>{
  }
  function parse(raw,mode,y){
   const lines=clean(raw).replace(/(\d) *([年月./-]) *(?=\d)/g,'$1$2').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
-  const rail=mode==='rail'||(mode==='auto'&&lines.some(l=>/入.+出|物販|残額履歴|バス等/.test(l)));
+  const compact=lines.map(l=>l.replace(/\s/g,''));
+  const excluded=/物販|チャージ|入金|現金|バス等|精算|券購|オート|購物|買物/;
+  const datePattern=/^(?:(20\d{2})[年./-])?(\d{1,2})[月./-](\d{1,2})日?(?!\d)/;
+  const rail=mode==='rail'||(mode==='auto'&&(
+   compact.some(l=>/残[額高]履歴|利用場所.*残額/.test(l))||
+   compact.some(l=>datePattern.test(l)&&/入.+出|定.+出|物販|チャージ|バス等/.test(l))||
+   (compact.some(l=>/^(?:[*P]?[入定]|\*A).+/.test(l))&&compact.some(l=>/^[*P]?出.+/.test(l)))
+  ));
   const dateOf=l=>{
-   const m=l.match(/(?:^|[^0-9])(?:(20\d\d)[年./-])?(\d{1,2})[月./-](\d{1,2})(?:日|\D|$)/);
-   if(!m||(!m[1]&&!rail))return '';
+   const m=rail?l.match(datePattern):l.match(/(?:^|[^0-9])(20\d\d)[年./-](\d{1,2})[月./-](\d{1,2})(?:日|\D|$)/);
+   if(!m)return '';
    return [m[1]||y,m[2].padStart(2,'0'),m[3].padStart(2,'0')].join('-');
   };
   if(rail){
-   const rows=[];let last=null,skipped=0,unread=0;
-   for(const l of lines){
-    const date=dateOf(l); if(!date){if(/入.+出|物販|チャージ|バス等|入金|現金|残額/.test(l)){last=null;unread++}continue}
-    const tail=l.replace(/(?:20\d\d[年./-])?\d{1,2}[月./-]\d{1,2}日?/,'').trim();
-    const end=tail.match(/(?:^|\s|[¥￥])([\d,]+)円?$/);
-    const balance=end?Number(end[1].replaceAll(',','')):null;
-    const trip=tail.match(/(?:^|\s)[*P]?入\s*(.+?)\s*[*P]?出\s*(.+?)(?=\s*[¥￥]|\s+[-+−\d]|$)/);
-    const fare=tail.match(/[-−]\s*[¥￥]?([\d,]+)/);
-    if(/物販|バス等|チャージ|入金|現金|精算|券購|オート/.test(tail))skipped++;
-    else if(trip){
-     const delta=last!==null&&balance!==null&&last>balance?last-balance:'';
-     const amount=fare?fare[1].replaceAll(',',''):delta;
-     rows.push({date,content:trip[1].trim()+' → '+trip[2].trim(),category:'旅費交通費',amount,method:'交通系ICカード',hint:l+(!fare&&delta?' （前行との残高差・順序を確認）':'')});
+   const rows=[];
+   let skipped=0,unread=0,origin='',date='';
+   // PASMO can put the date between entry and exit. Only an explicit debit is a fare.
+   const station=/^[\p{L}々ヶー・()]+$/u;
+   const clear=()=>{origin='';date=''};
+   const entry=/^(?:[*P]?[入定]|\*A)(.+)$/;
+   const stripBalance=s=>s.replace(/[¥\\][\d,]+円?$/,'');
+   for(const line of compact){
+    const day=dateOf(line);
+    const body=day?line.replace(datePattern,''):line;
+    if(excluded.test(body)){skipped++;clear();continue}
+    if(day){
+     if(date||body&&entry.test(body)){if(origin)unread++;clear()}
+     date=day;
+     if(!body)continue;
+    }
+    const debit=body.match(/[-−–﹣][¥\\]?(\d{1,3}(?:,\d{3})+|\d+)円?$/);
+    const route=stripBalance(debit?body.slice(0,debit.index):body);
+    const start=route.match(entry);
+    let destination='';
+    if(start){
+     if(origin){unread++;clear()}
+     const pair=start[1].match(/^(.+?)[*P]?出(.+)$/);
+     if(pair&&date&&debit){
+      origin=stripBalance(pair[1]);destination=pair[2];
+     }else if(!debit&&!body.includes('+')){
+      origin=start[1];continue;
+     }else{unread++;clear();continue}
+    }else if(/^[*P]?出/.test(route)){
+     destination=route.replace(/^[*P]?出/,'');
+    }else{
+     if(origin)unread++;
+     clear();continue;
+    }
+    const amount=debit?debit[1].replaceAll(',',''):'';
+    if(date&&station.test(origin)&&station.test(destination)&&Number(amount)>0){
+     rows.push({date,content:origin+' → '+destination,category:'旅費交通費',amount,method:'交通系ICカード',hint:'鉄道運賃（差額）'});
     }else unread++;
-    last=fare?null:balance;
+    clear();
    }
-   return {rows,info:'鉄道 '+rows.length+'件 ／ 除外 '+skipped+'件 ／ 判別不可 '+unread+'件。年・行順・運賃を原本と照合してください。'};
+   if(origin)unread++;
+   return {rows,info:'鉄道 '+rows.length+'件 ／ 除外 '+skipped+'件 ／ 判別不可 '+unread+'件。差額が読める乗車のみ表示します。年・区間・運賃をご確認ください。'};
   }
   const t=lines.join('\n'), totals=lines.map(l=>l.replaceAll(' ','')).filter(l=>/^(?:総合計|合計金額|ご請求金額|お支払金額|領収金額|合計|税込合計|お買上計|GrandTotal|Total)[:：税込()¥￥]*[\d,]+円?$/i.test(l));
   const amount=/USD|CNY|EUR|\$|元\b/i.test(t)||!totals.length?'':totals.at(-1).replace(/\D/g,'');
@@ -103,7 +135,7 @@ window.NoggyImport=(()=>{
   d.innerHTML=`<div class="taxTop"><strong>領収書・IC履歴</strong><button class="quiet" id="done">閉じる</button></div>
    <div class="taxScroll"><p>PDF・JPEG・PNGなど、各10MBまで。読取用プログラムをネットから取得し、端末内で解析します。原本は登録時に既存の保存・同期設定に従います。</p>
    <div class="taxBar"><label>形式<select id="mode"><option value="auto">自動判別</option><option value="receipt">領収書</option><option value="rail">鉄道のみ</option></select></label>
-   <label>年のないIC履歴<input type="number" id="icYear" value="${y}" min="2000" max="2099"></label></div>
+   <label>IC履歴の利用年<input type="number" id="icYear" value="${y}" min="2000" max="2099"></label></div>
    <div class="taxBar"><button class="primary" id="pick">写真・PDFを選択</button><button id="camera" class="quiet">撮影</button></div>
    <input hidden type="file" multiple accept="image/jpeg,image/png,image/heic,image/heif,application/pdf" id="files"><input hidden type="file" accept="image/*" capture="environment" id="photo">
    <button class="quiet" id="fullRate" hidden>チェックした行を事業割合100%にする</button><div id="groups"></div></div>
