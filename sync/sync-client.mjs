@@ -106,6 +106,12 @@ window.NoggyReceiptCloud=async()=>{
  const c=await connect();return {owner,bucket:c.storage.from('noggy-receipts')};
 };
 // Reuse the account that owns the current sync session.
+window.NoggyRegistryZip=async part=>{
+ if(!meta?.enabled||!meta.owner||await authorize()!==meta.owner)throw Error('法人データの初回取得には端末共有にログインしてください。番号の手入力もできます。');
+ const {data,error}=await (await connect()).functions.invoke('noggy-registry',{body:{part}});
+ if(error)throw Error('法人データを取得できません。再照合または手入力してください。');
+ return data;
+};
 window.NoggyExpenseOnline=async(action,payload={})=>{
  if(!meta?.enabled||!meta.owner)throw Error('端末共有にログインしてください。');
  const owner=await authorize();
