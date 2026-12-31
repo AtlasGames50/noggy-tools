@@ -37,7 +37,7 @@ const NoggyRegistry=(()=>{
  const number=v=>clean(v).replace(/-/g,'').replace(/^(\d{13})$/,'T$1');
  if(typeof window==='undefined'){
   // The first member of the NTA ZIP is the CSV. Its sizes are in the central directory.
-  self.onmessage=async({data:{blob,company,address,region,rawName}})=>{
+  self.onmessage=async({data:{blob,company,address="",region,rawName,registration}})=>{
    try{
     const buf=await blob.arrayBuffer(),v=new DataView(buf);
     let end=buf.byteLength-22;
@@ -53,11 +53,13 @@ const NoggyRegistry=(()=>{
     // Skip other municipalities before normalizing the full address.
     const municipality=address.match(/^[一-龯々ぁ-んァ-ン]+?[市区郡]/)?.[0];
     const scan=line=>{
+     if(registration&&!line.includes(registration))return;
      if(municipality&&!line.includes(municipality))return;
      const r=line.split(',');
      if(r.length!==24||r[4]!=='2'||r[9]||r[10]||r[3]!=='0')return;
      const title=r[18].slice(1,-1);
      const loc=r[11].slice(1,-1),no=r[1].slice(1,-1);
+     if(registration){if(no===registration)found.set(no,{no,title,loc,since:r[7]});return}
      if(!matches(address,addr(loc)))return;
      if(name(title)!==company&&!(hasLot&&compatible(target,identity(title))))return;
      if(/^T\d{13}$/.test(no))found.set(no,{no,title,loc,since:r[7]});

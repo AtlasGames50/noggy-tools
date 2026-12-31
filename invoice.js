@@ -196,6 +196,77 @@ function pastRecipients(query){
  return results.sort((a,b)=>b.date.localeCompare(a.date));
 }
 let selectedRecipient=null;
+function previousByNumber(no){
+ const R=NoggyRegistry,rows=new Map();
+ function add(x){
+  if(!x||R.number(x.clientInvoiceNo)!==no)return;
+  const company=String(x.company||x.client||'').trim(),address=String(x.recipientAddress||'').trim();
+  if(!company)return;
+  const zip=formatZip(x.recipientZip),key=company+'|'+address;
+  if(!rows.has(key)||!rows.get(key).zip)rows.set(key,{company,address,zip:zip.length===8?zip:'',no,since:x.regSince||''});
+ }
+ const history=get(HISTORY,[]),sales=get('noggy-tools-accounting-v1',{}).sales;
+ if(Array.isArray(history))history.forEach(add);
+ if(Array.isArray(sales))sales.forEach(x=>{add(x.invoiceSource);if(!x.invoiceSource||R.number(x.invoiceSource.clientInvoiceNo)!==no)add(x)});
+ return [...rows.values()];
+}
+async function searchNumber(select,online=false){
+ cancelLookup();
+ const token=regJob,R=NoggyRegistry,no=R.number(regInput().value);
+ if(!/^T\d{13}$/.test(no)){regStatus('登録番号はT＋数字13桁、または数字13桁で入力してください。');regInput().focus();return}
+ regInput().value=d.clientInvoiceNo=no;update();
+ const saved=previousByNumber(no),panel=$('recipientRegStatus');
+ function button(text,action){
+  const b=document.createElement('button');
+  b.type='button';b.className='quiet invZipChoice';
+  b.style.cssText='display:block;width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere';
+  b.textContent=text;b.onclick=()=>{if(token===regJob)action()};panel.append(b);
+ }
+ function offer(r,source){
+  const early=r.since&&d.issue&&d.issue<r.since;
+  button([r.company,r.zip?'〒'+r.zip:'',r.address||'住所の記録なし',early?'発行日が登録日前です':''].filter(Boolean).join('　'),()=>{
+   if(early){regStatus('登録日は'+r.since+'です。発行日を確認してください。');return}
+   const same=!!r.address&&R.addr(r.address)===R.addr(d.recipientAddress);
+   const zip=r.zip||(same?d.recipientZip:'');
+   if((d.company&&R.name(d.company)!==R.name(r.company)||d.recipientAddress&&!same||d.recipientZip&&zip!==d.recipientZip)&&!confirm('会社名・郵便番号・住所を選んだ候補に置き換えますか？ 候補にない項目は空欄になります。'))return;
+   select({...r,zip});
+   regStatus(source+'から入力しました。'+(!zip?'郵便番号をご確認ください。':''));
+  });
+ }
+ if(saved.length&&!online){
+  regStatus('取引履歴から請求先を選択してください。');
+  saved.forEach(r=>offer(r,'取引履歴'));
+  button('国税庁の法人データでも検索',()=>searchNumber(select,true));return;
+ }
+ const order=[...new Set([R.part(R.addr(d.recipientAddress)),2,3,1,4,5].filter(Boolean))];
+ let failure='';
+ for(const [i,region] of order.entries()){
+  if(token!==regJob)return;
+  regStatus('法人データを検索中 '+(i+1)+'/5（初回は各地域約20MB）');
+  button('検索を中止',()=>{cancelLookup();regStatus('検索を中止しました。')});
+  try{
+   const blob=await R.archive(region);
+   if(token!==regJob)return;
+   const data=await new Promise((resolve,reject)=>{
+    const worker=regWorker=new Worker('./registry.js?v=139');
+    function finish(value){
+     worker.terminate();if(regWorker===worker)regWorker=null;
+     if(value&&!value.error)resolve(value);else reject(Error('法人データを読めませんでした。'));
+    }
+    worker.onmessage=e=>finish(e.data);worker.onerror=()=>finish();
+    worker.postMessage({blob,region,registration:no});
+   });
+   if(token!==regJob)return;
+   const hit=data.records.find(x=>x.no===no);
+   if(!hit)continue;
+   const stamp=data.asOf.replace(/(....)(..)(..)/,'$1/$2/$3');
+   const zip=saved.find(x=>x.zip&&R.addr(x.address)===R.addr(hit.loc))?.zip||'';
+   regStatus('国税庁 '+stamp+' 時点 ｜ 選択して反映');
+   offer({no,company:hit.title,address:hit.loc,since:hit.since,zip},'国税庁の法人データ');return;
+  }catch(e){failure=e.message||'法人データを取得できませんでした。';if(failure.includes('ログイン'))break}
+ }
+ if(token===regJob)regStatus(failure||'該当する法人がありません。登録番号をご確認ください。');
+}
 function bindRecipients(){
  selectedRecipient=null;
  const panel=$('invRecipients'),input=$('invoice').querySelector('[data-field="company"]');
@@ -232,6 +303,8 @@ function bindRecipients(){
    btn.append(name,detail);btn.onclick=()=>select(r);panel.append(btn);
   }
  }
+ $('regSearch').onclick=()=>searchNumber(select);
+ regInput().onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();searchNumber(select)}};
  input.onfocus=show;input.oninput=show;
  input.onkeydown=e=>{
   if(e.isComposing)return;
@@ -249,7 +322,7 @@ function bindRecipients(){
 function render(){syncInvoiceDates(d);normalizeRole(d);d.issuer={...profile(),...d.issuer};d.recipientZip=formatZip(d.recipientZip);d.issuer.zip=formatZip(d.issuer.zip);d.issuer.tel=formatPhone(d.issuer.tel);
 const box=$('invoice');
 const issue=card('発行情報','M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6',grid(field('issue','発行日','date')+field('version','バージョン','text',d,'',false,'numeric')));
-const recipient=card('請求先','M4 21V5h16v16M9 21v-4h6v4M8 9h1m6 0h1M8 13h1m6 0h1',grid(field('company','会社名','text',d,'',true)+'<div id="invRecipients" class="invZipPanel invWide" style="max-height:32vh;overflow:auto" aria-live="polite"></div>'+field('contact','担当者','text',d,'',true)+zipPanel('recipient')+field('recipientAddress','住所','text',d,'',true)+field('clientInvoiceNo','請求先インボイス番号（任意）','text',d,'',true)+'<div class="invWide" style="font-size:12px;overflow-wrap:anywhere"><span id="recipientRegStatus" role="status"></span> <button type="button" class="quiet" id="regRetry">再照合</button></div>'));
+const recipient=card('請求先','M4 21V5h16v16M9 21v-4h6v4M8 9h1m6 0h1M8 13h1m6 0h1',grid(field('company','会社名','text',d,'',true)+'<div id="invRecipients" class="invZipPanel invWide" style="max-height:32vh;overflow:auto" aria-live="polite"></div>'+field('contact','担当者','text',d,'',true)+zipPanel('recipient')+field('recipientAddress','住所','text',d,'',true)+field('clientInvoiceNo','請求先インボイス番号（任意）','text',d,'',true)+'<div class="invWide" style="font-size:12px;overflow-wrap:anywhere"><button type="button" class="quiet" id="regSearch">番号で検索</button> <button type="button" class="quiet" id="regRetry">会社名・住所で照合</button><div id="recipientRegStatus" style="margin-top:6px" role="status"></div></div>'));
 const project=card('案件情報','M3 7h7l2 2h9v11H3zM3 7V4h7l2 3',grid(field('project','案件名')+field('saleProject','売上記録用の案件名').replace('<input ','<input placeholder="空欄なら案件名と同じ" ')+field('projectNo','案件番号（任意）','text',d,'',true)+'<div id="invShootRanges" class="invWide"></div>'+field('due','支払期日','date',d,'',true)));
 const role='<div class="invRoleBlock"><label class="invField"><span>役職</span><select data-field="role" aria-label="役職">'+roleOptions.map(v=>'<option '+(d.role===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label><div id="invCustomRole" '+(d.role==='手入力'?'':'hidden')+'>'+field('roleCustom','役職（手入力）')+'</div></div>';
 const labor=detailCard('撮影助手費','M4 7h16v13H4zM9 7V4h6v3M4 12h16','labor','明細追加','invLaborSum',role);
@@ -313,7 +386,7 @@ function lookupRegistration(reset=false){
  cancelLookup();
  const token=regJob,R=NoggyRegistry,company=R.name(d.company),address=R.addr(d.recipientAddress),region=R.part(address);
  if(reset&&d.regAuto){d.clientInvoiceNo='';d.regAuto=false;delete d.regSince;regInput().value=''}
- if(d.clientInvoiceNo){regStatus(d.regAuto?'自動入力済み。請求先と番号をご確認ください。':'手入力の番号を使用します。');return}
+ if(d.clientInvoiceNo){regStatus(d.regAuto?'自動入力済み。請求先と番号をご確認ください。':'「番号で検索」で請求先を探せます。');return}
  if(!company||!address){regStatus('会社名と本店住所を入力すると照合します。');return}
  const history=get(HISTORY,[]);
  const known=new Set((Array.isArray(history)?history:[]).filter(x=>R.name(x.company)===company&&R.addr(x.recipientAddress)===address&&/^T\d{13}$/.test(x.clientInvoiceNo)).map(x=>x.clientInvoiceNo));
@@ -333,7 +406,7 @@ function lookupRegistration(reset=false){
    const blob=await R.archive(region);
    if(token!==regJob)return;
    regStatus('国税庁の登録データを照合中…');
-   regTimer=null;const worker=regWorker=new Worker('./registry.js?v=130');
+   regTimer=null;const worker=regWorker=new Worker('./registry.js?v=139');
    const stop=()=>{worker.terminate();if(worker===regWorker)regWorker=null};
    worker.onerror=()=>{stop();if(token===regJob)regStatus('照合できません。番号を手入力してください。')};
    worker.onmessage=({data})=>{
@@ -413,7 +486,7 @@ function init(){render();
  }
  if(k==='issuer.registration'&&t.dataset.invoiceFixed){t.value=d.issuer.registration;return}if(k==='recipientZip'||k==='issuer.zip'){const v=formatZip(t.value);t.value=v;if(k==='issuer.zip')d.issuer.zip=v;else d.recipientZip=v;lookupZip(k==='issuer.zip'?'issuer':'recipient')}else if(k==='issuer.tel'){const v=formatPhone(t.value);t.value=v;d.issuer.tel=v}else if(k.startsWith('issuer.'))d.issuer[k.slice(7)]=t.value;else d[k]=t.value;
  if((k==='company'||k==='recipientAddress'||k==='issue')&&!repeatChange)lookupRegistration(true);
- if(k==='clientInvoiceNo'){cancelLookup();d.regAuto=false;delete d.regSince;regStatus('手入力の番号を使用します。');if(e.type==='change'){d[k]=NoggyRegistry.number(t.value);t.value=d[k]}}
+ if(k==='clientInvoiceNo'&&!repeatChange){cancelLookup();d.regAuto=false;delete d.regSince;regStatus('「番号で検索」で請求先を探せます。');if(e.type==='change'){d[k]=NoggyRegistry.number(t.value);t.value=d[k]}}
  update()}else if(t.dataset.group){const row=d[t.dataset.group][Number(t.dataset.i)],key=t.dataset.k;
  if(t.dataset.group==='expenses'&&key==='gross'&&!isGross(row)){
   if(!hasValue(t.value))return;
