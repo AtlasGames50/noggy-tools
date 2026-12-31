@@ -21,7 +21,7 @@ function peerActive(){for(const [id,t] of peers){if(Date.now()-t>12000)peers.del
 const byId=id=>document.getElementById(id);
 const adapter=()=>window.NoggySyncStorage;
 const localName=deviceName(navigator.userAgent,navigator.platform,navigator.maxTouchPoints);let deviceNames=Object.create(null),registeredDevice='';
-let meta,client,engine,initializing=false,running=false,lastActivity=Date.now(),sdkPromise;
+let meta,client,engine,initializing=false,running=false,lastActivity=0,sdkPromise,retryTimer;
 const info=(s)=>{byId('syncStatus').textContent=s;byId('syncButton').textContent=({'同期完了':'同期済','同期中':'同期中','オフライン':'未送信','同期確認':'要確認','反映待ち':'反映待ち','同期待ち':'同期待ち'})[s]||'共有';byId('syncButton').title=s;byId('syncButton').setAttribute('aria-label','端末間共有：'+s);byId('syncButton').dataset.status=s};
 for(const event of ['pointerdown','keydown','input','touchstart'])document.addEventListener(event,()=>lastActivity=Date.now(),{capture:true,passive:true});
 function canApply(force=false){return document.visibilityState==='visible'&&adapter()?.ready()&&!document.querySelector('dialog[open]')&&!document.activeElement?.matches('input,textarea,select,[contenteditable=true]')&&(force||Date.now()-lastActivity>3000)}
@@ -178,13 +178,23 @@ function showConflicts(){
   box.append(row)
  }
 }
+// Retry a deferred pull once the device is idle, without writing during edits.
+function retryWhenIdle(){
+ clearTimeout(retryTimer);
+ if(document.visibilityState!=='visible'||!meta?.enabled)return;
+ retryTimer=setTimeout(()=>{
+  if(document.visibilityState!=='visible'||!meta?.enabled)return;
+  if(!canApply()||peerActive()||running){retryWhenIdle();return}
+  tick()
+ },Math.max(1000,3100-(Date.now()-lastActivity)));
+}
 async function tick(choice=null){
  if(running||!meta?.enabled||!adapter()?.ready())return;
  if(!navigator.onLine){info('オフライン');return}
  if(document.visibilityState!=='visible')return;
  if(!navigator.locks||!channel){info('共有未対応');return}
  if(peerActive()){info('別画面を閉じてください');return}
- running=true;info('同期中');
+ clearTimeout(retryTimer);running=true;info('同期中');
  try{
   await navigator.locks.request('noggy-device-sync-cycle',{ifAvailable:true},async lock=>{
    if(!lock){info('別タブ同期中');return}
@@ -195,13 +205,22 @@ async function tick(choice=null){
    if(!meta.conflicts['expense.state']&&['synced','conflict'].includes(result.status))
     window.NoggyGoogle?.sync(googleAccount(client,meta.owner),meta.bases['expense.state']);
    info(result.status==='synced'?'同期完了':result.status==='conflict'?'同期確認':result.status==='waiting'?'反映待ち':'同期待ち');
+   if(result.status==='waiting'){
+    byId('syncStatus').textContent='反映待ち：入力や選択を終えて「今すぐ同期」を押してください。';
+    retryWhenIdle();
+   }
    showConflicts()
   })
  }catch(e){info('同期確認');byId('syncStatus').textContent=e.message||'同期に失敗しました'}
  finally{running=false}
 }
 async function init(){
- if(initializing||meta||!adapter()?.ready())return;
+ if(initializing||meta)return;
+ if(!adapter()?.ready()){
+  clearTimeout(retryTimer);
+  retryTimer=setTimeout(init,500);
+  return;
+ }
  initializing=true;
  try{
   meta=await adapter().read(META)||{enabled:false,owner:null,device:crypto.randomUUID(),bases:{},conflicts:{}};
@@ -231,7 +250,7 @@ byId('syncLogin').onsubmit=async e=>{
  }catch(e){byId('syncPassword').value='';info('同期確認');byId('syncStatus').textContent=e.message}
  finally{button.disabled=false}
 };
-byId('syncNow').onclick=()=>{byId('syncDialog').close();document.activeElement?.blur();lastActivity=0;tick()};
+byId('syncNow').onclick=()=>{byId('syncDialog').close();document.activeElement?.blur();lastActivity=0;if(running||!adapter()?.ready())retryWhenIdle();else tick()};
 byId('syncStop').onclick=async()=>{
  if(running||!meta)return;
  if(!confirm('この端末の共有同期を停止しますか？ 保存済みデータは削除しません。'))return;
