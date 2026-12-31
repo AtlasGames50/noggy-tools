@@ -102,7 +102,6 @@ t('請求書',210,32,20,true,'center');
 fitText(x.company,26,87,210,13,true);fitText(x.contact?x.contact+' 様':x.company?'御中':'',26,103,210,10);
 line(26,109,230,109,'#555',.7);
 t(x.recipientZip?'〒'+x.recipientZip:'',26,121,7.5);fitText(x.recipientAddress,26,133,207,7.5);
-if(x.clientInvoiceNo)fitText('請求先登録番号　'+x.clientInvoiceNo,26,145,207,7.5);
 const q=x.issuer;
 line(251,94,394,94,'#555',.7);line(394,94,394,165,'#555',.7);line(394,165,251,165,'#555',.7);line(251,165,251,94,'#555',.7);
 [q.name,q.zip?'〒'+q.zip:'',q.address,'℡：'+formatPhone(q.tel),'Mail：'+selectedMail(x)].forEach((v,i)=>fitText(v,257,106+i*12,131,7.5));
