@@ -722,3 +722,7 @@ dialog.saleDocs{width:min(94vw,760px);max-width:96vw;max-height:90dvh;padding:0;
  .saleWrap .saleCompany{flex-basis:100%}
 }
 .saleWrap .saleTitle:has(>small){flex-wrap:wrap}
+
+#invoice .invField:has(input[data-field="saleProject"]){container-type:inline-size}
+#invoice input[data-field="saleProject"]::placeholder{font-size:12px;font-size:clamp(10px,calc(10cqi - 2.6px),14px);letter-spacing:0}
+#acctCalculated:empty{display:none}
