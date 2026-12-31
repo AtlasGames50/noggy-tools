@@ -32,12 +32,19 @@ window.NoggySaleDocs=(()=>{
   }
   return {blob:new Blob([await doc.save()],{type:'application/pdf'}),count:doc.getPageCount()};
  }
- async function invoice(row){
-  if(R.valid(row.invoiceFile))return {blob:await R.getBlob(row.invoiceFile),note:'添付した請求書'};
-  const history=JSON.parse(localStorage.getItem('noggy-invoice-history-v1')||'[]');
-  const matches=row.saleLink?history.filter(x=>(x.saleLink||x.historyId)===row.saleLink):[];
-  if(matches.length!==1)return {note:'転記元の請求書を特定できません。請求書PDFを添付してください。'};
-  const data=matches[0],canvas=document.createElement('canvas'),pages=[];
+ function sourceFor(row){
+  if(row.invoiceSource)return row.invoiceSource;
+  if(!row.saleLink)return null;
+  try{
+   const history=JSON.parse(localStorage.getItem('noggy-invoice-history-v1')||'[]');
+   const matches=history.filter(x=>(x.saleLink||x.historyId)===row.saleLink);
+   return matches.length===1?matches[0]:null;
+  }catch{return null}
+ }
+ async function invoice(row,data,attached){
+  if(attached)return {blob:await R.getBlob(row.invoiceFile),note:data?'添付PDFを表示中':'添付PDFのみのため明細は編集できません'};
+  if(!data)return {note:'転記元が見つかりません。請求書から再転記するか、PDFを添付してください。'};
+  const canvas=document.createElement('canvas'),pages=[];
   await document.fonts.ready;
   try{
    const plan=NoggyInvoice.plan(canvas.getContext('2d'),data);
@@ -46,7 +53,7 @@ window.NoggySaleDocs=(()=>{
     pages.push(new Uint8Array(await (await canvasBlob(canvas)).arrayBuffer()));
    }
    const differs=Number(row.invoice)!==NoggyInvoice.calculate(data).total||row.client!==data.company.trim()||row.date!==data.issue;
-   return {blob:NoggyExport.pdf(pages,true),count:pages.length,note:differs?'売上と請求履歴の内容が異なります。履歴の最新版を表示中。':'転記元の請求履歴から作成'};
+   return {blob:NoggyExport.pdf(pages,true),count:pages.length,note:differs?'売上と請求書の内容が異なります。':row.invoiceSource?'転記時の請求書':'請求履歴から作成'};
   }finally{canvas.width=canvas.height=1}
  }
  function open(initial,isInvoice,save){
@@ -61,6 +68,14 @@ window.NoggySaleDocs=(()=>{
   q('strong').textContent=label+' ｜ '+row.project;
   dialog.setAttribute('aria-label',label);
   const refs=()=>isInvoice?(R.valid(row.invoiceFile)?[row.invoiceFile]:[]):R.refs(row);
+  const source=isInvoice?sourceFor(row):null;
+  let attached=!!(isInvoice&&refs().length&&!source);
+  if(source){
+   const edit=document.createElement('button');
+   edit.className='primary';edit.textContent='請求書で編集';
+   edit.onclick=()=>{if(NoggyInvoice.editFromSale(source,row.saleLink))dialog.close()};
+   q('.docInputs').prepend(edit);
+  }
   let dispose;
   async function preview(blob,current){
    const active=()=>dialog.open&&url===current;
@@ -109,7 +124,7 @@ window.NoggySaleDocs=(()=>{
   function persist(files){
    const change=isInvoice?{invoiceFile:files[0]||null}:{receipts:files};
    if(!save(change))throw Error('保存できませんでした。売上を開き直してください。');
-   row={...row,...change};
+   row={...row,...change};if(isInvoice)attached=!!files.length;
   }
   function fileList(){
    list.replaceChildren();
@@ -119,6 +134,7 @@ window.NoggySaleDocs=(()=>{
     function action(text,handler){
      const b=document.createElement('button');b.textContent=text;b.className='quiet';b.onclick=handler;line.append(b);
     }
+    if(isInvoice&&source)action(attached?'転記分を表示':'添付を表示',()=>{attached=!attached;run()});
     if(i)action('↑',()=>run(async()=>{const files=refs();[files[i-1],files[i]]=[files[i],files[i-1]];persist(files)}));
     action('解除',()=>{if(confirm(ref.name+' をこの売上から外しますか？'))run(async()=>persist(refs().filter((_,j)=>i!==j)))});
     list.append(line);
@@ -131,9 +147,11 @@ window.NoggySaleDocs=(()=>{
     if(change)await change();
     if(!dialog.open)return;
     fileList();lock(true);
+    if(attached&&source)q(".docInputs .primary").textContent="転記分を編集";
+    else if(source)q(".docInputs .primary").textContent="請求書で編集";
     const files=refs();
     if(!isInvoice&&!files.length){status.textContent='領収書を追加すると、1つのPDFにまとめて表示します。';return}
-    const result=isInvoice?await invoice(row):await combine(files);
+    const result=isInvoice?await invoice(row,source,attached):await combine(files);
     if(!dialog.open)return;
     status.textContent=[result.note,result.count?result.count+'ページ':''].filter(Boolean).join(' ｜ ');
     if(!result.blob)return;

@@ -403,7 +403,23 @@ function exportPDF(){
  }
  window.NoggyExport.openAccounting({title:active==='master'?'確定申告':title,period,groups});
 }
-function transferSale(values,link,saveSource){
+// Preserve the only editable source of older sales before removing history.
+function preserveInvoice(record,history){
+ const link=record.saleLink||record.historyId;
+ if(!link)return true;
+ if(loadFailed||edit||localStorage.getItem(key)!==snapshot){
+  alert('経理データを確認できません。再読み込みしてから削除してください。');return false;
+ }
+ const pending=state.sales.filter(r=>r.saleLink===link&&!r.invoiceSource);
+ if(!pending.length)return true;
+ if(pending.length!==1||history.filter(x=>(x.saleLink||x.historyId)===link).length!==1){
+  alert('転記元が複数あります。残す請求書を売上記録に再転記してから削除してください。');return false;
+ }
+ const next=clone(state);
+ next.sales.find(r=>r.saleLink===link).invoiceSource=clone(record);
+ return commit(next);
+}
+function transferSale(values,link,source){
  if(loadFailed||edit){alert('売上の編集中または読込エラーです。転記を中止しました。');return}
  const clean=s=>String(s||'').normalize('NFKC').replace(/\s/g,'').toLowerCase();
  const next=clone(state);
@@ -420,16 +436,16 @@ function transferSale(values,link,saveSource){
  if(old?.saleLink)link=old.saleLink;
  if(old&&(clean(old.client)!==clean(values.client)||clean(old.project)!==clean(values.project))&&!confirm('転記先は「'+old.client+' ／ '+old.project+'」です。この売上を上書きしますか？ 別案件はキャンセルして請求書の「新規」から作成してください。'))return;
  if(old?.clientInvoiceNo&&!values.clientInvoiceNo&&clean(old.client)===clean(values.client))values.clientInvoiceNo=old.clientInvoiceNo;
- const summary=[old?'売上記録を更新':'売上記録に追加',values.client,values.clientInvoiceNo||'取引先番号 未入力',values.project,'撮影開始 '+values.shootStart,'発行 '+values.date+' ／ 期日 '+values.dueDate,'人件費 '+money(values.labor)+' ／ 機材費 '+money(values.equipment),'消費税 '+money(values.serviceTax)+' ／ 立替金（税込） '+money(values.advance),'請求額 '+(old?money(old.invoice)+' → ':'')+money(values.invoice),'請求書を履歴保存して転記します。'];
+ const summary=[old?'売上記録を更新':'売上記録に追加',values.client,values.clientInvoiceNo||'取引先番号 未入力',values.project,'撮影開始 '+values.shootStart,'発行 '+values.date+' ／ 期日 '+values.dueDate,'人件費 '+money(values.labor)+' ／ 機材費 '+money(values.equipment),'消費税 '+money(values.serviceTax)+' ／ 立替金（税込） '+money(values.advance),'請求額 '+(old?money(old.invoice)+' → ':'')+money(values.invoice),'請求書の明細も売上に保存します。履歴は変更しません。'];
  if(old)summary.push('入金情報・源泉徴収の設定・備考は保持します。');
  if(!confirm(summary.join('\n')))return;
  const row={...(old||blank('sales')),...values,matchInvoice:false,taxManual:false,saleLink:link,id:old?.id||crypto.randomUUID()};
  if(!old)row.withholdingBasis=priorBasis(row);
  if(index<0)next.sales.push(row);else next.sales[index]=row;
- if(!saveSource(link))return;
+ row.invoiceSource={...clone(source),saleLink:link};
  if(!commit(next))return;
  active='sales';saleScope='all';if(year!=='all')year=recordYear('sales',row);render();
- return old?'売上記録を更新しました。':'売上記録に転記しました。';
+ return {link,message:old?'売上記録を更新しました。':'売上記録に転記しました。'};
 }
-return {init,transferSale,saleCalc,costCalc,aggregate,recordYear,resetView,exportPDF};
+return {init,preserveInvoice,transferSale,saleCalc,costCalc,aggregate,recordYear,resetView,exportPDF};
 })();
