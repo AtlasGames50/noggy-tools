@@ -3,7 +3,7 @@ const NoggyRegistry=(()=>{
  const prefs='北海道 青森県 岩手県 宮城県 秋田県 山形県 福島県 茨城県 栃木県 群馬県 埼玉県 千葉県 東京都 神奈川県 新潟県 富山県 石川県 福井県 山梨県 長野県 岐阜県 静岡県 愛知県 三重県 滋賀県 京都府 大阪府 兵庫県 奈良県 和歌山県 鳥取県 島根県 岡山県 広島県 山口県 徳島県 香川県 愛媛県 高知県 福岡県 佐賀県 長崎県 熊本県 大分県 宮崎県 鹿児島県 沖縄県'.split(' ');
  const clean=s=>String(s||'').normalize('NFKC').toUpperCase().replace(/\s+/g,'');
  const name=s=>clean(s).replace(/\(株\)/g,'株式会社').replace(/\(有\)/g,'有限会社').replace(/御中$/,'');
- const addr=s=>clean(s).replace(/^〒?\d{3}-?\d{4}/,'').replace(/[‐‑‒–—―−]/g,'-').replace(/(\d)ー(?=\d)/g,'$1-').replace(/(\d)(丁目|番地の|番地|番|号)/g,'$1-').replace(/-+$/,'');
+ const addr=s=>clean(s).replace(/^〒?\d{3}-?\d{4}/,'').replace(/[‐‑‒–—―−]/g,'-').replace(/(\d)ー(?=\d)/g,'$1-').replace(/(\d)号(?=[^0-9-]|$)/g,'$1').replace(/(\d)(丁目|番地の|番地|番|号)/g,'$1-').replace(/-+$/,'');
  const pref=s=>prefs.find(p=>s.startsWith(p))||'';
  const part=s=>{const i=prefs.indexOf(pref(s))+1;return !i?0:i<=11?1:i===13?2:i<=22?3:i<=28?4:5};
  const matches=(a,b)=>{

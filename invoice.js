@@ -252,7 +252,7 @@ function lookupRegistration(reset=false){
    const blob=await R.archive(region);
    if(token!==regJob)return;
    regStatus('国税庁の登録データを照合中…');
-   regTimer=null;const worker=regWorker=new Worker('./registry.js?v=127');
+   regTimer=null;const worker=regWorker=new Worker('./registry.js?v=129');
    const stop=()=>{worker.terminate();if(worker===regWorker)regWorker=null};
    worker.onerror=()=>{stop();if(token===regJob)regStatus('照合できません。番号を手入力してください。')};
    worker.onmessage=({data})=>{
