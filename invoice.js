@@ -123,8 +123,8 @@ const moneyRow=r=>[num(r.unit).toLocaleString('ja-JP'),String(r.days??''),r.amou
 section('',common,c.labor.map(r=>['撮影助手費',...moneyRow(r)]),c.l,'labor');
 section('機材費',[['機材名',33,'left',160],...common.slice(1)],c.equipment.map(r=>[r.name,...moneyRow(r)]),c.e,'equipment');
 if(c.expenses.length&&c.expenses.every(isGross)){
- const rows=c.expenses.map(r=>[date(r.date),r.name,r.tax+'%',r.taxYen.toLocaleString('ja-JP'),r.gross.toLocaleString('ja-JP')]);
- section('立替金明細',[['日付',33,'left',60],['内容',99,'left',131],['税率',257,'right',24],['うち消費税',314,'right',53],['金額（税込）',326,'left',60]],rows,c.advance,'expenses');
+ const rows=c.expenses.map(r=>[date(r.date),r.name,r.tax+'%',r.gross.toLocaleString('ja-JP')]);
+ section('立替金明細',[['日付',33,'left',60],['内容',99,'left',185],['税率',312,'right',30],['金額（税込）',326,'left',60]],rows,c.advance,'expenses');
 }else if(c.expenses.some(isGross)){
  const rows=c.expenses.map(r=>[date(r.date),r.name,r.tax+'%',r.amount.toLocaleString('ja-JP')]);
  section('立替金明細',[['日付',33,'left',70],['内容',109,'left',166],['税率',312,'right',30],['金額（税抜）',326,'left',60]],rows,c.expense,'expenses');
