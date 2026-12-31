@@ -177,8 +177,8 @@ fitText(x.company,26,87,210,13,true);fitText(x.contact?x.contact+' 様':x.compan
 line(26,109,230,109,'#555',.7);
 t(x.recipientZip?'〒'+x.recipientZip:'',26,121,7.5);fitText(x.recipientAddress,26,133,207,7.5);
 const q=x.issuer;
-line(251,94,394,94,'#555',.7);line(394,94,394,165,'#555',.7);line(394,165,251,165,'#555',.7);line(251,165,251,94,'#555',.7);
-[q.name,q.zip?'〒'+q.zip:'',q.address,'℡：'+formatPhone(q.tel),'Mail：'+selectedMail(x)].forEach((v,i)=>fitText(v,257,106+i*12,x.sealId&&i<2?104:131,7.5));
+line(251,94,394,94,'#999',.7);line(394,94,394,165,'#999',.7);line(394,165,251,165,'#999',.7);line(251,165,251,94,'#999',.7);
+[q.name,q.zip?'〒'+q.zip:'',q.address,'℡：'+formatPhone(q.tel),'Mail：'+selectedMail(x)].forEach((v,i)=>fitText(v,257,106+i*12,x.sealId&&i<2?102:131,7.5));
 t('下記の通り、ご請求申し上げます。',26,158,8);
 rect(26,184,368,34,'#f0f1f2');t('ご請求金額',38,205,10,true);fitText(yen(c.total),350,206,220,23,true,'right');t('（税込）',384,205,8,false,'right');
 const hasProjectNo=String(x.projectNo??'').trim()!=='';let detailY=242;
@@ -215,7 +215,7 @@ function draw(canvas,p,i,x,scale=1){canvas.width=Math.round(2480*scale);canvas.h
 for(const a of p.pages[i]){if(a[0]==='t'){const [,v,x,y,size,bold,align,max,color]=a;ctx.font=(bold?'600 ':'400 ')+size+'px -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans CJK JP", sans-serif';ctx.textAlign=align;ctx.fillStyle=color;if(max)ctx.fillText(v,x,y,max);else ctx.fillText(v,x,y)}else if(a[0]==='l'){ctx.strokeStyle=a[5];ctx.lineWidth=a[6];ctx.beginPath();ctx.moveTo(a[1],a[2]);ctx.lineTo(a[3],a[4]);ctx.stroke()}else{ctx.fillStyle=a[5];ctx.fillRect(a[1],a[2],a[3],a[4])}}
 if(i===0&&x.sealId&&x.sealId===seal?.id&&sealImage){
  const width=sealImage.naturalWidth,height=sealImage.naturalHeight,k=24/Math.max(width,height);
- ctx.drawImage(sealImage,377-width*k/2,110-height*k/2,width*k,height*k);
+ ctx.drawImage(sealImage,375-width*k/2,112-height*k/2,width*k,height*k);
 }
 if(p.pages.length>1){ctx.fillStyle='#555';ctx.font='7px sans-serif';ctx.textAlign='center';ctx.fillText((i+1)+' / '+p.pages.length,210,585)}}
 const field=(k,label,type='text',obj=d,prefix='',wide=false,mode='')=>'<label class="invField'+(wide?' invWide':'')+'"><span>'+label+'</span><input type="'+type+'" aria-label="'+esc(label)+'" data-field="'+prefix+k+'" value="'+esc(obj[k])+'"'+(mode?' inputmode="'+mode+'"':'')+(type==='text'?' autocomplete="off"':'')+(prefix==='issuer.'&&k==='registration'&&obj[k]?' readonly aria-readonly="true" data-invoice-fixed="1"':'')+'></label>';
