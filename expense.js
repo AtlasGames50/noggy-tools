@@ -261,7 +261,7 @@ function renderReceipts(){
  if(!edit||!$('acctReceiptList'))return;
  const refs=window.NoggyReceipts?.refs(edit.row)||[];
  $('acctReceiptCount').textContent=refs.length+'件';
- $('acctReceiptList').innerHTML=refs.map((r,i)=>'<div class="receiptItem"><span class="receiptFileName">'+esc(r.name)+'</span><button type="button" class="quiet" data-receipt-view="'+i+'">表示</button><button type="button" class="quiet receiptRemove" data-receipt-remove="'+i+'">解除</button></div>').join('');
+ $('acctReceiptList').innerHTML=(refs.length?'<button type="button" class="quiet" data-bundle>領収書PDFを開く</button>':'')+refs.map((r,i)=>'<div class="receiptItem"><span class="receiptFileName">'+esc(r.name)+'</span><button type="button" class="quiet" data-receipt-view="'+i+'">表示</button><button type="button" class="quiet receiptRemove" data-receipt-remove="'+i+'">解除</button></div>').join('');
 }
 async function attachReceipts(input){
  const current=edit,files=[...(input.files||[])];input.value='';
@@ -307,6 +307,7 @@ function bindReceiptFields(){
  $('acctReceiptList').onclick=async e=>{
   const b=e.target.closest('button');if(!b||!edit||edit.receiptBusy)return;
   const refs=window.NoggyReceipts?.refs(edit.row)||[];
+  if(b.hasAttribute('data-bundle')){NoggySaleDocs.open({project:edit.row.content||'明細',receipts:refs},false,null);return}
   if(b.dataset.receiptView!==undefined){const r=refs[Number(b.dataset.receiptView)];if(r)try{await window.NoggyReceipts.open(r)}catch(err){$('acctReceiptStatus').textContent=err.message}}
   else if(b.dataset.receiptRemove!==undefined&&confirm('この記録との紐づけを解除しますか？ 保存した原本は削除しません。')){edit.row.receipts=refs.filter((_,i)=>i!==Number(b.dataset.receiptRemove));renderReceipts()}
  };

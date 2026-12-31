@@ -10,7 +10,7 @@ window.NoggyGoogle=(()=>{
   enabled=s.enabled;config=s.config;
   if(id('ngStop'))id('ngStop').hidden=!enabled;
   if(id('ngFolder')&&config){id('ngFolder').href='https://drive.google.com/drive/folders/'+config.root;id('ngFolder').hidden=false}
-  show(!enabled?'未設定':!s.connected?'Google側の初回実行待ち':s.error||(s.retry==='true'?'帳簿と別にPDFを再試行中。印鑑を登録した端末で開いてください。':((s.pending||s.version!==s.completed?'同期待ち（添付 '+s.pending+'件）':'反映済み')+(s.ok?' ／ 最終反映 '+new Date(s.ok).toLocaleString('ja-JP'):''))));
+  show(!enabled?'未設定':!s.connected?'Google側の初回実行待ち':s.error||(s.retry==='true'?'PDF再試行中。領収書（結合後20MiBまで）と電子印鑑を確認してください。':((s.pending||s.version!==s.completed?'同期待ち（添付 '+s.pending+'件）':'反映済み')+(s.ok?' ／ 最終反映 '+new Date(s.ok).toLocaleString('ja-JP'):''))));
  }
  async function refresh(){
   try{const a=await window.ngGoogleAccount();owner=a.owner;display(await a.rpc('status'))}catch{show('オンラインで端末共有にログインし、状態を更新してください。')}
@@ -85,9 +85,16 @@ window.NoggyGoogle=(()=>{
    let retry=false;const state=base.payload,docs=Object.create(null),R=window.NoggyReceipts;
    for(const k of ['sales','expenses','advances'])for(const r of state[k]){
     const year=NoggyExpense.recordYear(k,r),name=[r.date,r.client,r.project||r.content].filter(Boolean).join('_');
-    const item=docs[r.id]={},keys=[];
-    for(const ref of R.refs(r))keys.push(await file(ref.id,year,'領収書',name,ref.ext,()=>R.getBlob(ref)));
-    if(keys.length)item.receipts={keys};
+    const item=docs[r.id]={},refs=R.refs(r);
+    if(refs.length){
+     const single=refs.length===1&&refs[0].type==='application/pdf';
+     const key=single?refs[0].id:await hash('receipts:v1:'+refs.map(v=>v.id).join(','));
+     const get=single?()=>R.getBlob(refs[0]):async()=>(await NoggySaleDocs.combine(refs)).blob;
+     try{
+      await file(key,year,'領収書',name+'_領収書','pdf',get);
+      item.receipts={keys:[key]};
+     }catch(e){retry=true;item.receipts='PDF再試行中'}
+    }
     if(k!=='sales')continue;
     const src=NoggySaleDocs.sourceFor(r),ref=r.invoiceFile;
     if(R.valid(ref))item.invoice={keys:[await file(ref.id,year,'請求書',name,ref.ext,()=>R.getBlob(ref))]};

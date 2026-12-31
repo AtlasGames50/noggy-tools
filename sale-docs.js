@@ -64,6 +64,8 @@ window.NoggySaleDocs=(()=>{
    '</div><p role="status"></p><div class="docLinks" hidden><a target="_blank" rel="noopener">PDFを開く</a><a>保存</a></div><div class="docView"></div><div class="docFiles"></div><small>1ファイル10MBまで。添付するとこの売上に保存されます。'+(isInvoice?'':' PDFは全ページ、写真は1枚1ページ。スキャンは補正画像のみを結合します。')+'</small></section>';
   document.body.append(dialog);
   const q=s=>dialog.querySelector(s),status=q('p'),links=q('.docLinks'),view=q('.docView'),list=q('.docFiles');
+  if(!isInvoice)links.firstElementChild.textContent='開く';
+  if(!save){q('.docInputs').style.display='none';list.style.display='none';q('small').style.display='none'}
   let row=initial,url='',busy=false;
   q('strong').textContent=label+' ｜ '+row.project;
   dialog.setAttribute('aria-label',label);
@@ -103,7 +105,7 @@ window.NoggySaleDocs=(()=>{
       await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
       page.cleanup();pos=n;
       bar.children[1].textContent=n+' / '+pdf.numPages+' ページ';
-     }catch(e){if(active())bar.children[1].textContent='「PDFを開く」で表示してください'}
+     }catch(e){if(active())bar.children[1].textContent='上のリンクからPDFを開いてください'}
      finally{prev.disabled=pos===1;next.disabled=pos===pdf.numPages}
     }
     prev.onclick=()=>show(pos-1);next.onclick=()=>show(pos+1);
@@ -127,7 +129,7 @@ window.NoggySaleDocs=(()=>{
    row={...row,...change};if(isInvoice)attached=!!files.length;
   }
   function fileList(){
-   list.replaceChildren();
+   list.replaceChildren();if(!save)return;
    refs().forEach((ref,i)=>{
     const line=document.createElement('div'),name=document.createElement('span');
     name.textContent=(i+1)+'. '+ref.name;line.append(name);
@@ -189,5 +191,5 @@ window.NoggySaleDocs=(()=>{
   dialog.onclose=()=>{clear();dialog.remove()};
   dialog.showModal();run();
  }
- return {open,sourceFor,invoice};
+ return {open,sourceFor,invoice,combine};
 })();
