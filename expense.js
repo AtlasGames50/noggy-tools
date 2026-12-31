@@ -433,7 +433,7 @@ function transferSale(values,link,source){
  if(old?.saleLink)link=old.saleLink;
  if(old&&(clean(old.client)!==clean(values.client)||clean(old.project)!==clean(values.project))&&!confirm('転記先は「'+old.client+' ／ '+old.project+'」です。この売上を上書きしますか？ 別案件はキャンセルして請求書の「新規」から作成してください。'))return;
  if(old?.clientInvoiceNo&&!values.clientInvoiceNo&&clean(old.client)===clean(values.client))values.clientInvoiceNo=old.clientInvoiceNo;
- const summary=[old?'売上記録を更新':'売上記録に追加',values.client,values.clientInvoiceNo||'取引先番号 未入力',values.project,'撮影開始 '+values.shootStart,'発行 '+values.date+' ／ 期日 '+values.dueDate,'人件費 '+money(values.labor)+' ／ 機材費 '+money(values.equipment),'消費税 '+money(values.serviceTax)+' ／ 立替金（税込） '+money(values.advance),'請求額 '+(old?money(old.invoice)+' → ':'')+money(values.invoice),'請求書の明細も売上に保存します。履歴は変更しません。'];
+ const summary=[old?'売上記録を更新':'売上記録に追加',values.client,values.clientInvoiceNo||'取引先番号 未入力',values.project,...(values.shootStart?['撮影開始 '+values.shootStart]:[]),'発行 '+values.date+' ／ 期日 '+values.dueDate,'人件費 '+money(values.labor)+' ／ 機材費 '+money(values.equipment),'消費税 '+money(values.serviceTax)+' ／ 立替金（税込） '+money(values.advance),'請求額 '+(old?money(old.invoice)+' → ':'')+money(values.invoice),'請求書の明細も売上に保存します。履歴は変更しません。'];
  if(old)summary.push('入金情報・源泉徴収の設定・備考は保持します。');
  if(!confirm(summary.join('\n')))return;
  const row={...(old||blank('sales')),...values,matchInvoice:false,taxManual:false,saleLink:link,id:old?.id||crypto.randomUUID()};
