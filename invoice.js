@@ -146,7 +146,7 @@ const labeled=(label,html,wide=false)=>'<label class="invField'+(wide?' invWide'
 function expenseFields(r,i){
  const input=(k,label)=>labeled(label,cell(k,r[k]??'',i,'expenses','text','numeric',label));
  return input('gross','支払額（税込・円）')+
-  input('receiptTax','うち消費税（任意・円）')+
+  input('receiptTax','消費税（概算）')+
   '<small class="invWide" style="color:#476078;line-height:1.55" data-receipt-info="'+i+'"></small>';
 }
 function renderRows(k){const box=$('inv-'+k),rows=d[k];if(!rows.length){box.innerHTML='<div class="invEmpty">'+(k==='labor'?'撮影助手費の明細を追加できます。':k==='equipment'?'機材費の明細はありません。':'立替金の明細はありません。')+'</div>';return}
@@ -356,7 +356,7 @@ d.expenses.forEach((r,i)=>{
  info.textContent=!hasValue(r.gross)?'領収書の税込額を入力してください。税率が混在する場合は税率別に明細を追加します。':row.error?'税込額と税額を確認してください。':'税抜 '+yen(row.amount)+' ／ '+(row.estimated?'推定税額 ':'記載税額 ')+yen(row.taxYen);
 });
 for(const k of ['labor','equipment'])d[k].forEach((r,i)=>{const o=$('invoice').querySelector('[data-amount="'+k+':'+i+'"]');if(o)o.textContent=yen(lineYen(r))});
-const sums=[['合計',c.base],['消費税（10%）',c.tax]];sums.push(...advanceSummary(c));sums.push([totalLabel(c),c.total]);$('invSummary').innerHTML=sums.map(([k,v],i)=>'<div class="invFoot '+(i===sums.length-1?'invGrand':'')+'"><span>'+k+'</span><strong>'+yen(v)+'</strong></div>').join('');if(save)put(KEY,d);window.NoggyPreview?.refresh('invoice')}
+const sums=[['合計',c.base],['消費税（10%）',c.tax]];if(c.expenses.length)sums.push(['立替金（税込）',c.advance]);sums.push([totalLabel(c),c.total]);$('invSummary').innerHTML=sums.map(([k,v],i)=>'<div class="invFoot '+(i===sums.length-1?'invGrand':'')+'"><span>'+k+'</span><strong>'+yen(v)+'</strong></div>').join('');if(save)put(KEY,d);window.NoggyPreview?.refresh('invoice')}
 const zipJobs={},zipCache=new Map();
 function zipValue(kind){return kind==='issuer'?d.issuer.zip:d.recipientZip}
 function addressValue(kind){return kind==='issuer'?d.issuer.address:d.recipientAddress}
