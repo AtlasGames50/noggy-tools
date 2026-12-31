@@ -95,12 +95,12 @@ const grid=body=>'<div class="invGrid">'+body+'</div>';
 const detailCard=(title,icon,key,add,sum,extra='')=>card(title,icon,extra+'<div id="inv-'+key+'" class="invItems"></div><div class="invFoot invDetailFoot"><button class="quiet" type="button" data-add="'+key+'">＋ '+add+'</button><strong id="'+sum+'"></strong></div>');
 // Keep distinct offices and conflicting registrations selectable.
 function pastRecipients(query){
- const R=NoggyRegistry,needle=R.name(query),groups=new Map();
+ const R=NoggyRegistry,needle=R.name(query),target=R.identity(query),groups=new Map();
  if(!needle)return [];
  const invoices=get(HISTORY,[]),sales=get('noggy-tools-accounting-v1',{}).sales;
  function add(row,sale){
   const company=String((sale?row?.client:row?.company)||'').trim(),key=R.name(company);
-  if(!key.includes(needle))return;
+  if(!key.includes(needle)&&!R.compatible(target,R.identity(company)))return;
   const address=String(row.recipientAddress||'').trim(),zip=formatZip(row.recipientZip);
   const no=R.number(row.clientInvoiceNo);
   if(!groups.has(key))groups.set(key,[]);
@@ -252,19 +252,32 @@ function lookupRegistration(reset=false){
    const blob=await R.archive(region);
    if(token!==regJob)return;
    regStatus('国税庁の登録データを照合中…');
-   regTimer=null;const worker=regWorker=new Worker('./registry.js?v=129');
+   regTimer=null;const worker=regWorker=new Worker('./registry.js?v=130');
    const stop=()=>{worker.terminate();if(worker===regWorker)regWorker=null};
    worker.onerror=()=>{stop();if(token===regJob)regStatus('照合できません。番号を手入力してください。')};
    worker.onmessage=({data})=>{
     stop();if(token!==regJob)return;
     if(data.error){regStatus('データを読めませんでした。番号を手入力してください。');return}
     const stamp=data.asOf.replace(/(....)(..)(..)/,'$1/$2/$3');
-    if(data.records.length!==1){regStatus('一致する法人を特定できません。正式名・本店住所を確認するか手入力してください。');return}
+    if(!data.records.length){regStatus('該当する法人がありません。会社名・本店住所を確認してください。');return}
+    if(data.records.length>1){
+     regStatus('同じ住所に複数の候補があります。請求先を選択してください。');
+     const panel=$('recipientRegStatus');
+     for(const r of data.records){
+      const b=document.createElement('button');
+      b.type='button';b.className='quiet invZipChoice';
+      b.disabled=!!d.issue&&d.issue<r.since;
+      b.textContent=[r.title,r.loc,r.no,b.disabled?'発行日時点で未登録':''].filter(Boolean).join('　');
+      b.onclick=()=>fill(r.no,'国税庁 '+stamp+' 時点 ｜ '+r.title+'　'+r.loc,r.since);
+      panel.append(b);
+     }
+     return;
+    }
     const r=data.records[0];
     if(d.issue&&d.issue<r.since){regStatus('登録日は'+r.since+'です。発行日時点の登録状況をご確認ください。');return}
     fill(r.no,'国税庁 '+stamp+' 時点 ｜ '+r.title+'　'+r.loc,r.since);
    };
-   worker.postMessage({blob,company,address,region});
+   worker.postMessage({blob,company,address,region,rawName:d.company});
   }catch(e){if(token===regJob){regTimer=null;regStatus(e.message||'照合できません。手入力してください。')}}
  },850);
 }
@@ -293,6 +306,7 @@ function init(){render();
  document.addEventListener('pointerdown',dismiss,true);
  document.addEventListener('focusin',dismiss,true);
  bindHistory();const box=$('invoice');function input(e){const t=e.target,k=t.dataset.field;if(k){
+ const repeatChange=e.type==='change'&&d[k]===t.value;
  if(k==='company'&&selectedRecipient&&NoggyRegistry.name(t.value)!==NoggyRegistry.name(selectedRecipient.company)){
   for(const field of ['recipientZip','recipientAddress']){
    if(d[field]===selectedRecipient[field]){d[field]='';box.querySelector('[data-field="'+field+'"]').value=''}
@@ -303,7 +317,7 @@ function init(){render();
   d.clientInvoiceNo='';d.regAuto=false;delete d.regSince;regInput().value='';
  }
  if(k==='issuer.registration'&&t.dataset.invoiceFixed){t.value=d.issuer.registration;return}if(k==='recipientZip'||k==='issuer.zip'){const v=formatZip(t.value);t.value=v;if(k==='issuer.zip')d.issuer.zip=v;else d.recipientZip=v;lookupZip(k==='issuer.zip'?'issuer':'recipient')}else if(k==='issuer.tel'){const v=formatPhone(t.value);t.value=v;d.issuer.tel=v}else if(k.startsWith('issuer.'))d.issuer[k.slice(7)]=t.value;else d[k]=t.value;
- if(k==='company'||k==='recipientAddress'||k==='issue')lookupRegistration(true);
+ if((k==='company'||k==='recipientAddress'||k==='issue')&&!repeatChange)lookupRegistration(true);
  if(k==='clientInvoiceNo'){cancelLookup();d.regAuto=false;delete d.regSince;regStatus('手入力の番号を使用します。');if(e.type==='change'){d[k]=NoggyRegistry.number(t.value);t.value=d[k]}}
  update()}else if(t.dataset.group){d[t.dataset.group][Number(t.dataset.i)][t.dataset.k]=t.value;update()}}
 box.addEventListener('input',input);box.addEventListener('change',input);
