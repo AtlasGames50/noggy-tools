@@ -140,10 +140,45 @@ function positionSalesMenu(){
  const button=$('expenseMenuToggle');
  if(!button)return;
  if(!actionHome){actionHome=document.createComment('expense-action');button.before(actionHome)}
- if(active==='sales')root.querySelector('.acctHeadActions').prepend(button);
+ if(active==='sales'||active==='expenses')root.querySelector('.acctHeadActions').prepend(button);
  else actionHome.after(button);
 }
-function render(){if(!root)return;positionSalesMenu();const y=new Set([today().slice(0,4),'2027',...['sales','expenses','advances'].flatMap(k=>state[k].map(r=>recordYear(k,r))).filter(Boolean)]);$('acctYear').innerHTML=opt('all','全年',year)+[...y].sort().reverse().map(v=>opt(v,v+'年',year)).join('');$('acctYear').value=year;$('acctYear').hidden=active==='master';$('acctAdd').hidden=!['sales','expenses','advances'].includes(active);if($('menuExpenseAdd'))$('menuExpenseAdd').disabled=$('acctAdd').hidden||loadFailed;root.querySelectorAll('[data-acct-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.acctTab===active)));const b=$('acctBody'),offset=b.querySelector('.saleLedger')?.scrollLeft||0;if(active==='summary'){renderSummary(b);return}if(active==='master'){renderMaster(b);mountPasses(b);return}const rows=active==='sales'?salesView(filter(active)):filter(active),a=aggregate(active==='sales'?rows:filter('sales'),filter('expenses'),filter('advances'));let header=active==='sales'?metric('売上（税抜人件費・機材費）',a.allSales)+metric('未入金請求額',a.unpaid):active==='expenses'?metric('支払金額',sum(rows,r=>num(r.amount)))+metric('経費計上額',a.expenses):metric('立替合計',a.advance)+metric('未精算',a.unsettledAdvance);b.innerHTML='<div class="acctMetrics">'+header+'</div>'+(active==='sales'?saleTools():'')+'<div class="acctListHead"><h2>'+tabs.find(t=>t[0]===active)[1]+'</h2>'+(active==='sales'&&rows.length?'<small class="saleHelp">タップで編集　左右にスクロール</small>':'')+'<small>'+rows.length+'件</small></div>'+ (rows.length?recordList(rows):active==='sales'&&saleScope!=='all'?'<p class="acctEmpty">該当する売上はありません。</p>':'<p class="acctEmpty">記録はありません。「＋ 追加」から入力してください。</p>');
+let expenseOrder='desc',expenseCategory='';
+function expenseRow(r){
+ const date=String(r.date||'').slice(year==='all'?2:5).replaceAll('-','/');
+ const count=window.NoggyReceipts?.refs(r).length||0;
+ const detail=[canonical(r.category)||'未分類',r.method,count?'領収書'+count+'件':''].filter(Boolean).join(' ・ ');
+ const cost=costCalc(r);
+ const rate=cost==null?'割合未設定':Number(r.rate)===100?'100%':r.rate+'% 計上 '+money(cost);
+ return '<button type="button" class="costRow" data-edit="'+esc(r.id)+'">'+
+  '<time>'+esc(date)+'</time><span class="costTitle">'+esc(r.content||'名称未入力')+'</span>'+
+  '<strong>'+money(num(r.amount))+'</strong><small>'+esc(detail)+'</small><small>'+esc(rate)+'</small></button>';
+}
+function renderExpenses(b){
+ const all=filter('expenses'),names=categories(all);
+ if(!names.includes(expenseCategory))expenseCategory='';
+ const rows=all.filter(r=>!expenseCategory||canonical(r.category)===expenseCategory);
+ rows.sort((a,b)=>(expenseOrder==='desc'?-1:1)*String(a.date).localeCompare(String(b.date)));
+ const canRead=!loadFailed&&window.NoggyImport;
+ b.innerHTML=(canRead?'<div class="costActions"><button type="button" class="primary" id="taxRead">領収書・IC履歴を読み込む</button><button class="quiet" id="openPasses">定期区間（'+(state.master.railPasses||[]).length+'件）</button></div>':'')+
+  '<div class="acctMetrics costTotals">'+metric('支払金額',sum(rows,r=>num(r.amount)))+metric('経費計上額',sum(rows,costCalc))+'</div>'+
+  '<div class="costToolbar"><div class="saleTools"><select id="taxFilter" aria-label="項目で絞り込み">'+opt('','すべての項目',expenseCategory)+names.map(c=>opt(c,c,expenseCategory)).join('')+
+  '</select><select id="costOrder" aria-label="日付順">'+opt('desc','日付・新しい順',expenseOrder)+opt('asc','日付・古い順',expenseOrder)+'</select></div>'+
+  '<div class="acctListHead"><h2>経費記録</h2><small>タップで編集</small><small>'+rows.length+(expenseCategory?' / '+all.length:'')+'件</small></div></div>'+
+  (rows.length?'<div class="costLedger">'+rows.map(expenseRow).join('')+'</div>':'<p class="acctEmpty">'+(expenseCategory?'この項目の経費はありません。':'記録はありません。「＋ 追加」から入力してください。')+'</p>');
+ $('taxFilter').onchange=e=>{expenseCategory=e.target.value;render();b.scrollTop=0};
+ $('costOrder').onchange=e=>{expenseOrder=e.target.value;render();b.scrollTop=0};
+ if(!canRead)return;
+  $('openPasses').onclick=()=>{active='master';render();b.scrollTop=0};
+  $('taxRead').onclick=()=>NoggyImport.start({state,year,rateFor,categories:categories(),blank,esc,validDate,commitRows(rows){
+   const next=clone(state);for(const {kind,row} of rows)next[kind].push(row);
+   if(!commit(next))return false;
+   active=rows[0].kind;expenseCategory='';b.scrollTop=0;
+   if(year!=='all'&&rows.some(x=>x.row.date.slice(0,4)!==year))year='all';
+   render();return true;
+  }});
+}
+function render(){if(!root)return;positionSalesMenu();const y=new Set([today().slice(0,4),'2027',...['sales','expenses','advances'].flatMap(k=>state[k].map(r=>recordYear(k,r))).filter(Boolean)]);$('acctYear').innerHTML=opt('all','全年',year)+[...y].sort().reverse().map(v=>opt(v,v+'年',year)).join('');$('acctYear').value=year;$('acctYear').hidden=active==='master';$('acctAdd').hidden=!['sales','expenses','advances'].includes(active);if($('menuExpenseAdd'))$('menuExpenseAdd').disabled=$('acctAdd').hidden||loadFailed;root.querySelectorAll('[data-acct-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.acctTab===active)));const b=$('acctBody'),offset=b.querySelector('.saleLedger')?.scrollLeft||0;if(active==='expenses'){renderExpenses(b);return}if(active==='summary'){renderSummary(b);return}if(active==='master'){renderMaster(b);mountPasses(b);return}const rows=active==='sales'?salesView(filter(active)):filter(active),a=aggregate(active==='sales'?rows:filter('sales'),filter('expenses'),filter('advances'));let header=active==='sales'?metric('売上（税抜人件費・機材費）',a.allSales)+metric('未入金請求額',a.unpaid):metric('立替合計',a.advance)+metric('未精算',a.unsettledAdvance);b.innerHTML='<div class="acctMetrics">'+header+'</div>'+(active==='sales'?saleTools():'')+'<div class="acctListHead"><h2>'+tabs.find(t=>t[0]===active)[1]+'</h2>'+(active==='sales'&&rows.length?'<small class="saleHelp">タップで編集　左右にスクロール</small>':'')+'<small>'+rows.length+'件</small></div>'+ (rows.length?recordList(rows):active==='sales'&&saleScope!=='all'?'<p class="acctEmpty">該当する売上はありません。</p>':'<p class="acctEmpty">記録はありません。「＋ 追加」から入力してください。</p>');
  if(active==='sales'){
   $('saleOrder').onchange=e=>{saleOrder=e.target.value;render();b.scrollTop=0};
   $('saleScope').onchange=e=>{
@@ -153,24 +188,7 @@ function render(){if(!root)return;positionSalesMenu();const y=new Set([today().s
   };
  }
  if(offset&&b.querySelector('.saleLedger'))b.querySelector('.saleLedger').scrollLeft=offset;
- if(active==='expenses'&&!loadFailed&&window.NoggyImport){
-  b.insertAdjacentHTML('afterbegin','<div class="taxBar"><button type="button" class="primary" id="taxRead">領収書・IC履歴を読み込む</button><select aria-label="申告科目で絞り込む" id="taxFilter">'+opt('','全科目','')+categories(rows).map(c=>opt(c,c,'')).join('')+'</select></div>');
-  const cards=[...b.querySelectorAll('article')], ordered=rows.slice().sort((a,b)=>b.date.localeCompare(a.date));
-  $('taxFilter').onchange=()=>{
-   const name=$('taxFilter').value, subset=ordered.filter((r,i)=>!(cards[i].hidden=!!name&&canonical(r.category)!==name));
-   b.querySelector('.acctListHead small').textContent=subset.length+'件';
-   b.querySelector('.acctMetrics').innerHTML=metric('支払金額',sum(subset,r=>num(r.amount)))+metric('経費計上額',sum(subset,costCalc));
-  };
-  $('taxRead').parentElement.insertAdjacentHTML('afterend','<button class="quiet passShortcut" id="openPasses">定期区間の管理（'+(state.master.railPasses||[]).length+'件）</button>');
-  $('openPasses').onclick=()=>{active='master';render();b.scrollTop=0};
-  $('taxRead').onclick=()=>NoggyImport.start({state,year,rateFor,categories:categories(),blank,esc,validDate,commitRows(rows){
-   const next=clone(state);for(const {kind,row} of rows)next[kind].push(row);
-   if(!commit(next))return false;
-   active=rows[0].kind;
-   if(year!=='all'&&rows.some(x=>x.row.date.slice(0,4)!==year))year='all';
-   render();return true;
-  }});
- }
+
 }
 function saleRow(r){
  const c=saleCalc(r);
@@ -317,7 +335,7 @@ function openRecord(id){const old=state[active].find(r=>r.id===id);edit={kind:ac
  edit.legacyTax=!!r.legacyReview;
  if(!old)r.matchInvoice=true;
  if(!r.withholdingBasis)r.withholdingBasis=r.withholding==='あり'?'labor':priorBasis(r);
- }$('acctDialogTitle').textContent=(old?'編集：':'追加：')+tabs.find(t=>t[0]===active)[1];$('acctFormFields').innerHTML=sale?field('date','請求日',r.date,'date')+field('dueDate','支払期日',r.dueDate,'date')+field('paidDate','入金日',r.paidDate,'date')+'<label style="grid-column:1/-1"><span>登録番号</span><input type="text" data-field="clientInvoiceNo" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="T＋数字13桁" value="'+esc(r.clientInvoiceNo)+'"></label>'+field('client','会社名',r.client)+field('shootStart','撮影日',r.shootStart,'date')+field('project','案件名',r.project)+field('invoice','請求金額',r.invoice,'numeric')+field('labor','人件費（税抜）',r.labor,'numeric')+field('equipment','機材費（税抜）',r.equipment,'numeric')+field('serviceTax','消費税',r.serviceTax,'decimal')+field('advance','立替金（税込合計）',r.advance,'numeric')+select('withholding','源泉徴収',['未確認','あり','なし'],r.withholding)+basisSelect(r)+field('withheld','源泉徴収額',r.withheld,'numeric')+field('received','振込金額（入金額）',r.received,'numeric')+'<label><span>入金差額（自動）</span><output id="acctDifference" style="display:flex;align-items:center;min-height:40px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px;font-weight:600;overflow-wrap:anywhere" aria-live="polite">—</output></label>'+select('method','入金方法',state.master.receipts,r.method)+field('note','備考',r.note):field('date','日付',r.date,'date')+select('category','申告科目',categories(),canonical(r.category))+field('content','内容',r.content)+ (state.master.contents.length?select('template','内容の定型文',state.master.contents,''):'')+field('amount','金額',r.amount,'numeric')+field('rate','按分割合（%）',r.rate,'decimal')+select('method','支払方法',state.master.payments,r.method)+field('note','備考',r.note)+ (active==='advances'?select('settled','精算',['未','済'],r.settled):'');if(!sale){$('acctFormFields').insertAdjacentHTML('beforeend',receiptFields());bindReceiptFields()}$('saleDelete').hidden=!(sale&&old);$('acctSave').disabled=false;$('acctFormError').textContent='';updatePreview();dlg.showModal();dlg.querySelector('.acctDialogBody').scrollTop=0}
+ }$('acctDialogTitle').textContent=(old?'編集：':'追加：')+tabs.find(t=>t[0]===active)[1];$('acctFormFields').innerHTML=sale?field('date','請求日',r.date,'date')+field('dueDate','支払期日',r.dueDate,'date')+field('paidDate','入金日',r.paidDate,'date')+'<label style="grid-column:1/-1"><span>登録番号</span><input type="text" data-field="clientInvoiceNo" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="T＋数字13桁" value="'+esc(r.clientInvoiceNo)+'"></label>'+field('client','会社名',r.client)+field('shootStart','撮影日',r.shootStart,'date')+field('project','案件名',r.project)+field('invoice','請求金額',r.invoice,'numeric')+field('labor','人件費（税抜）',r.labor,'numeric')+field('equipment','機材費（税抜）',r.equipment,'numeric')+field('serviceTax','消費税',r.serviceTax,'decimal')+field('advance','立替金（税込合計）',r.advance,'numeric')+select('withholding','源泉徴収',['未確認','あり','なし'],r.withholding)+basisSelect(r)+field('withheld','源泉徴収額',r.withheld,'numeric')+field('received','振込金額（入金額）',r.received,'numeric')+'<label><span>入金差額（自動）</span><output id="acctDifference" style="display:flex;align-items:center;min-height:40px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px;font-weight:600;overflow-wrap:anywhere" aria-live="polite">—</output></label>'+select('method','入金方法',state.master.receipts,r.method)+field('note','備考',r.note):field('date','日付',r.date,'date')+select('category','申告科目',categories(),canonical(r.category))+field('content','内容',r.content)+ (state.master.contents.length?select('template','内容の定型文',state.master.contents,''):'')+field('amount','金額',r.amount,'numeric')+field('rate','按分割合（%）',r.rate,'decimal')+select('method','支払方法',state.master.payments,r.method)+field('note','備考',r.note)+ (active==='advances'?select('settled','精算',['未','済'],r.settled):'');if(!sale){$('acctFormFields').insertAdjacentHTML('beforeend',receiptFields());bindReceiptFields()}$('saleDelete').hidden=!((sale||active==='expenses')&&old);$('acctSave').disabled=false;$('acctFormError').textContent='';updatePreview();dlg.showModal();dlg.querySelector('.acctDialogBody').scrollTop=0}
 function syncSaleFields(r,c){
  $('acctBasis').hidden=r.withholding!=='あり';
  $('acctBasis').querySelector('select').value=r.withholdingBasis||'labor';
@@ -374,7 +392,7 @@ function saveRecord(){if(!edit||edit.receiptBusy)return;const r=edit.row,k=edit.
  if(reg&&!/^T[0-9]{13}$/.test(r.clientInvoiceNo))errors.push('インボイス番号（T＋数字13桁）');
  if(!r.client.trim()||!r.project.trim())errors.push('クライアント名・案件名');for(const x of ['invoice','labor'])if(num(r[x])===null||num(r[x])<0)errors.push(x==='invoice'?'請求金額':'人件費');for(const x of ['equipment','advance','serviceTax','received','withheld'])if(r[x]!==''&&(num(r[x])===null||num(r[x])<0))errors.push('金額');for(const x of ['dueDate','paidDate','shootStart'])if(r[x]&&!validDate(r[x]))errors.push('支払期日・入金日・撮影日');}else{if(!r.category||!r.content.trim())errors.push('項目・内容');if(num(r.amount)===null||num(r.amount)<0)errors.push('金額');if(num(r.rate)===null||num(r.rate)<0||num(r.rate)>100)errors.push('按分割合（0〜100）')}if(errors.length){$('acctFormError').textContent='確認してください：'+[...new Set(errors)].join('、');return}const next=clone(state),id=edit.id|| (globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2)),row={...r,id};delete row.template;if(k==='sales'){if(row.withholding==='あり'&&(edit.basisChosen||!edit.id||state.sales.find(x=>x.id===id)?.withholding!=='あり'))row.basisSavedAt=Date.now();delete row.tax;delete row.laborTax;delete row.advanceTax;delete row.advanceTaxRate;delete row.legacyReview;row.advanceInclusive=true;}const i=next[k].findIndex(x=>x.id===id);if(i<0)next[k].push(row);else next[k][i]=row;if(commit(next)){if(year!=='all'&&recordYear(k,row)!==year)year=recordYear(k,row);dlg.close();render()}}
 function masterAction(b){const k=b.dataset.masterAdd||b.dataset.masterDelete;if(!['categories','payments','receipts','contents'].includes(k))return;const next=clone(state);if(b.dataset.masterAdd){const input=$(k==='categories'?'acctNewCategory':'acctNew'+k),v=input.value.trim();if(!v||k==='categories'&&standard.includes(canonical(v))||next.master[k].some(x=>(k==='categories'?x.name:x)===v))return;next.master[k].push(k==='categories'?{name:v,rate:''}:v)}else{if(!confirm('このマスタ項目を削除しますか？既存記録は残ります。'))return;next.master[k].splice(Number(b.dataset.index),1)}if(commit(next))render()}
-function init(){root=$('placeholder');restore();root.innerHTML='<div class="acctHead"><div class="heading pageTitleBar"><h1 id="placeholderTitle">経費管理</h1><div class="acctHeadActions"><select id="acctYear" aria-label="集計年"></select><button class="primary" id="acctAdd" type="button">＋ 追加</button></div></div><div class="acctTabs" role="tablist">'+tabs.map(([k,v])=>'<button type="button" role="tab" data-acct-tab="'+k+'">'+v+'</button>').join('')+'</div>'+(loadFailed?'<p class="acctNote">保存データの読み込みに失敗しました。上書きは停止しています。</p>':'')+'</div><div id="acctBody" class="acctBody"></div>';document.body.insertAdjacentHTML('beforeend','<dialog id="acctDialog" aria-labelledby="acctDialogTitle"><div class="pickerhead"><h2 id="acctDialogTitle"></h2><button type="button" id="acctClose" class="iconbtn" aria-label="閉じる">×</button></div><div class="acctDialogBody"><div id="acctFormFields" class="acctFormFields"></div><div id="acctCalculated" class="acctDetails"></div><p id="acctFormError" role="alert"></p></div><div class="acctDialogFoot"><button id="saleDelete" hidden type="button" class="quiet acctDelete">削除</button><button id="acctCancel" class="quiet" type="button">キャンセル</button><button id="acctSave" class="primary" type="button">保存</button></div></dialog>');dlg=$('acctDialog');$('acctYear').onchange=e=>{year=e.target.value;render()};$('acctAdd').onclick=()=>openRecord();$('acctClose').onclick=$('acctCancel').onclick=()=>dlg.close();$('acctSave').onclick=saveRecord;
+function init(){root=$('placeholder');restore();root.innerHTML='<div class="acctHead"><div class="heading pageTitleBar"><h1 id="placeholderTitle">経費管理</h1><div class="acctHeadActions"><select id="acctYear" aria-label="集計年"></select><button class="primary" id="acctAdd" type="button">＋ 追加</button></div></div><div class="acctTabs" role="tablist">'+tabs.map(([k,v])=>'<button type="button" role="tab" data-acct-tab="'+k+'">'+v+'</button>').join('')+'</div>'+(loadFailed?'<p class="acctNote">保存データの読み込みに失敗しました。上書きは停止しています。</p>':'')+'</div><div id="acctBody" class="acctBody"></div>';document.body.insertAdjacentHTML('beforeend','<dialog id="acctDialog" aria-labelledby="acctDialogTitle"><div class="pickerhead"><h2 id="acctDialogTitle"></h2><button type="button" id="acctClose" class="iconbtn" aria-label="閉じる">×</button></div><div class="acctDialogBody"><div id="acctFormFields" class="acctFormFields"></div><div id="acctCalculated" class="acctDetails"></div><p id="acctFormError" role="alert"></p></div><div class="acctDialogFoot"><button id="saleDelete" hidden type="button" class="quiet acctDelete">削除</button><button id="acctCancel" class="quiet" type="button">キャンセル</button><button id="acctSave" class="primary" type="button">保存</button></div></dialog>');dlg=$('acctDialog');$('acctYear').onchange=e=>{year=e.target.value;render();$('acctBody').scrollTop=0};$('acctAdd').onclick=()=>openRecord();$('acctClose').onclick=$('acctCancel').onclick=()=>dlg.close();$('acctSave').onclick=saveRecord;
  $('acctCalculated').onclick=e=>{
   if(e.target.id!=='useResidual'||edit?.kind!=='sales')return;
   const c=saleCalc(edit.row);
@@ -382,11 +400,13 @@ function init(){root=$('placeholder');restore();root.innerHTML='<div class="acct
   edit.row.serviceTax=String(c.residual);edit.row.taxManual=true;updatePreview();
  };
  $('saleDelete').onclick=()=>{
-  if(edit?.kind!=='sales'||!edit.id||!confirm('「'+edit.row.project+'」の売上記録を削除しますか？'))return;
-  const next=clone(state);next.sales=next.sales.filter(r=>r.id!==edit.id);
+  if(!edit?.id||!['sales','expenses'].includes(edit.kind))return;
+  const kind=edit.kind,title=kind==='sales'?edit.row.project:edit.row.content;
+  if(!confirm('「'+title+'」の'+(kind==='sales'?'売上':'経費')+'記録を削除しますか？'))return;
+  const next=clone(state);next[kind]=next[kind].filter(r=>r.id!==edit.id);
   if(commit(next)){dlg.close();render()}
  };dlg.addEventListener('close',()=>{edit=null});dlg.addEventListener('input',inputEvent);dlg.addEventListener('change',inputEvent);root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.saleDoc)return openSaleDoc(b);if(b.id==='monthlyCsv')return exportMonthly();if(b.dataset.taxEdit){active='expenses';render();openRecord(b.dataset.taxEdit);return}if(b.dataset.acctTab){active=b.dataset.acctTab;render();$('acctBody').scrollTop=0}else if(b.id==='acctReceiptExport'){const status=$('acctReceiptExportStatus');b.disabled=true;try{const rows=['expenses','advances'].flatMap(kind=>filter(kind).map(row=>({kind,row})));window.NoggyReceipts.exportYear(rows,year==='all'?'全年':year,(i,n)=>{status.textContent='取得中 '+i+'/'+n}).then(()=>{status.textContent='ZIP出力を開始しました'}).catch(err=>{status.textContent=err.message}).finally(()=>{b.disabled=false})}catch(err){status.textContent=err.message;b.disabled=false}}else if(b.dataset.edit)openRecord(b.dataset.edit);else if(b.dataset.delete){if(confirm('この記録を削除しますか？')){const next=clone(state);next[active]=next[active].filter(r=>r.id!==b.dataset.delete);if(commit(next))render()}}else if(b.dataset.masterAdd||b.dataset.masterDelete)masterAction(b)});root.addEventListener('change',e=>{const t=e.target;if(t.dataset.rate===undefined)return;const v=t.value.trim(),n=num(v);if(v!==''&&(n===null||n<0||n>100)){alert('按分割合は0〜100で入力してください。');render();return}const next=clone(state);next.master.categories[Number(t.dataset.rate)].rate=v;if(!commit(next))render()});render()}
-function resetView(){if(!confirm('表示条件を初期化しますか？ 保存済みの売上・経費・立替記録、領収書、マスタは削除しません。'))return;if(dlg?.open)dlg.close();active='sales';year='all';saleOrder='date-desc';saleScope='all';render();$('acctBody').scrollTop=0}
+function resetView(){if(!confirm('表示条件を初期化しますか？ 保存済みの売上・経費・立替記録、領収書、マスタは削除しません。'))return;if(dlg?.open)dlg.close();active='sales';year='all';saleOrder='date-desc';saleScope='all';expenseOrder='desc';expenseCategory='';render();$('acctBody').scrollTop=0}
 function exportPDF(){
  if(loadFailed){alert('保存データを読み込めないため、出力できません。');return}
  const title=tabs.find(t=>t[0]===active)?.[1]||'経費管理',period=(year==='all'?'全年':year+'年')+(active==='sales'&&saleScope!=='all'?' ／ '+scopes.find(x=>x[0]===saleScope)[1]:'');
