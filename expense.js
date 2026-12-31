@@ -81,11 +81,15 @@ function basisSelect(r){
 }
 function saleCalc(raw){
  const r=normalizeSale(raw),labor=num(r.labor),equipment=num(r.equipment)??0,advance=num(r.advance)??0,invoice=num(r.invoice),serviceBase=labor===null?null:round(labor+equipment);
- const tax=num(r.serviceTax)??(serviceBase===null?null:Math.floor(serviceBase/10)),calculatedInvoice=serviceBase===null||tax===null?null:round(serviceBase+tax+advance);
+ const standardTax=serviceBase===null?null:Math.floor(serviceBase/10);
+ const residual=invoice===null||serviceBase===null?null:round(invoice-serviceBase-advance);
+ // Keep explicit amounts, including zero. Only reconcile a one-yen rounding difference on new manual entries.
+ const reconcile=r.matchInvoice===true&&!r.saleLink&&serviceBase>0&&Number.isSafeInteger(residual)&&residual>=0&&Math.abs(residual-standardTax)<=1;
+ const tax=num(r.serviceTax)??(reconcile?residual:standardTax),calculatedInvoice=serviceBase===null||tax===null?null:round(serviceBase+tax+advance);
  const base=r.withholdingBasis==='combined'?serviceBase:labor;
  const autoWithheld=base===null?null:Math.floor((Math.min(base,1000000)*1021+Math.max(0,base-1000000)*2042)/10000);
  const withheld=r.withholding==='あり'?(num(r.withheld)??autoWithheld):r.withholding==='なし'?0:null,received=num(r.received),expected=(invoice??calculatedInvoice)===null||withheld===null?null:round((invoice??calculatedInvoice)-withheld),difference=received===null||expected===null?null:round(received-expected);
- return {labor,equipment,serviceBase,withholdingBase:base,advance,invoice,tax,calculatedInvoice,legacy:!!r.legacyReview,withheld,received,expected,difference,paid:!!r.paidDate};
+ return {standardTax,residual,labor,equipment,serviceBase,withholdingBase:base,advance,invoice,tax,calculatedInvoice,legacy:!!r.legacyReview,withheld,received,expected,difference,paid:!!r.paidDate};
 }
 function costCalc(r){const amount=num(r.amount),rate=num(r.rate);return amount===null||rate===null?null:round(amount*rate/100)}
 function recordYear(k,r){return (k==='sales'?(r.paidDate||r.dueDate||r.date):r.date||'').slice(0,4)}
@@ -253,6 +257,7 @@ function bindReceiptFields(){
 }
 function openRecord(id){const old=state[active].find(r=>r.id===id);edit={kind:active,id:old?.id||'',row:old?clone(old):blank(active)};if(active==='sales')edit.row=normalizeSale(edit.row);const r=edit.row,sale=active==='sales';if(sale){
  edit.legacyTax=!!r.legacyReview;
+ if(!old)r.matchInvoice=true;
  if(!r.withholdingBasis)r.withholdingBasis=r.withholding==='あり'?'labor':priorBasis(r);
  }$('acctDialogTitle').textContent=(old?'編集：':'追加：')+tabs.find(t=>t[0]===active)[1];$('acctFormFields').innerHTML=sale?field('date','請求日',r.date,'date')+field('dueDate','支払期日',r.dueDate,'date')+field('paidDate','入金日',r.paidDate,'date')+'<label style="grid-column:1/-1"><span>インボイス番号（取引先・任意）</span><input type="text" data-field="clientInvoiceNo" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="T＋数字13桁" value="'+esc(r.clientInvoiceNo)+'"></label>'+field('client','会社名',r.client)+field('shootStart','撮影日（開始日）',r.shootStart,'date')+field('project','案件名',r.project)+field('invoice','請求金額',r.invoice,'numeric')+field('labor','人件費（税抜）',r.labor,'numeric')+field('equipment','機材費（税抜）',r.equipment,'numeric')+field('serviceTax','消費税',r.serviceTax,'decimal')+field('advance','立替金（税込合計）',r.advance,'numeric')+select('withholding','源泉徴収',['未確認','あり','なし'],r.withholding)+basisSelect(r)+field('withheld','源泉徴収額',r.withheld,'numeric')+field('received','振込金額（入金額）',r.received,'numeric')+'<label><span>入金差額（自動）</span><output id="acctDifference" style="display:flex;align-items:center;min-height:40px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px;font-weight:600;overflow-wrap:anywhere" aria-live="polite">—</output></label>'+select('method','入金方法',state.master.receipts,r.method)+field('note','備考',r.note):field('date','日付',r.date,'date')+select('category','申告科目',categories(),canonical(r.category))+field('content','内容',r.content)+ (state.master.contents.length?select('template','内容の定型文',state.master.contents,''):'')+field('amount','金額',r.amount,'numeric')+field('rate','按分割合（%）',r.rate,'decimal')+select('method','支払方法',state.master.payments,r.method)+field('note','備考',r.note)+ (active==='advances'?select('settled','精算',['未','済'],r.settled):'');if(!sale){$('acctFormFields').insertAdjacentHTML('beforeend',receiptFields());bindReceiptFields()}$('saleDelete').hidden=!(sale&&old);$('acctSave').disabled=false;$('acctFormError').textContent='';updatePreview();dlg.showModal();dlg.querySelector('.acctDialogBody').scrollTop=0}
 function syncSaleFields(r,c){
@@ -266,8 +271,23 @@ function syncSaleFields(r,c){
  }
  const out=$('acctDifference');if(out){out.textContent=signedMoney(c.difference);out.style.color=c.difference===null||c.difference===0?'var(--ink)':c.difference<0?'#a34a44':'var(--accent)';}
 }
-function updatePreview(){if(!edit)return;const r=edit.row;let html;if(edit.kind==='sales'){const c=saleCalc(r);syncSaleFields(r,c);html=item('人件費・機材費（税抜合計）',money(c.serviceBase))+item('消費税',money(c.tax))+item('立替金（税込）',money(c.advance))+item('請求金額（計算値）',money(c.calculatedInvoice))+
- (c.invoice!=null&&c.calculatedInvoice!=null&&c.invoice!==c.calculatedInvoice?'<p class="acctNote" style="grid-column:1/-1;color:#a33129;margin:0">請求金額と内訳の差は'+signedMoney(round(c.invoice-c.calculatedInvoice))+'です。請求書の金額と消費税を確認してください。</p>':'')+item('源泉徴収対象額（税抜）',r.withholding==='あり'?money(c.withholdingBase):'—')+item('源泉徴収額',r.withholding==='未確認'?'未確認':money(c.withheld))+item('入金予定額',r.withholding==='未確認'?'未確認':money(c.expected))+item('差額（振込金額 − 入金予定額）',signedMoney(c.difference))}else html=item(edit.kind==='advances'?'按分額（参考）':'経費計上額',money(costCalc(r)));$('acctCalculated').innerHTML=(edit.kind==='sales'?'<p class="acctNote" style="grid-column:1/-1;margin:0">消費税は税抜人件費と税抜機材費の合計の10％（1円未満切り捨て）。税込立替金は除きます。源泉徴収は選択した税抜金額から計算し、消費税・立替金を含めません。手入力で変更でき、空欄に戻すと自動計算に戻ります。請求金額が未入力の場合、入金予定額は計算上の請求金額を使用します。</p>':'')+html+(edit.legacyTax?'<p class="acctNote">旧版の立替金に旧版の立替金消費税を加算しました。請求書の税込立替金と消費税を照合して保存してください。</p>':'')}
+function saleTaxInfo(r,c){
+ let html='';
+ if(Array.isArray(r.advanceBreakdown)&&r.advanceBreakdown.reduce((n,b)=>n+b.gross,0)===c.advance){
+  for(const b of r.advanceBreakdown)html+=item('立替金 '+b.rate+'%（税込）',money(b.gross))+item('うち立替消費税 '+b.rate+'%'+(b.estimated?'（概算）':''),money(b.vat));
+ }
+ if(c.standardTax===null)return html;
+ if(c.tax!==c.standardTax){
+  const label=num(r.serviceTax)===null?'請求額から逆算':'確定税額';
+  html+='<p class="acctNote" style="grid-column:1/-1;color:#8a480c;margin:0">'+label+' '+money(c.tax)+' ／ 通常の10%計算 '+money(c.standardTax)+'（'+signedMoney(round(c.tax-c.standardTax))+'）。請求書と照合してください。</p>';
+ }
+ if(!r.saleLink&&Number.isSafeInteger(c.residual)&&c.residual>=0&&c.residual!==c.tax){
+  html+='<button class="quiet" style="grid-column:1/-1" type="button" id="useResidual">請求額から消費税を逆算（'+money(c.residual)+'）</button>';
+ }
+ return html;
+}
+function updatePreview(){if(!edit)return;const r=edit.row;let html;if(edit.kind==='sales'){const c=saleCalc(r);syncSaleFields(r,c);html=saleTaxInfo(r,c)+item('人件費・機材費（税抜合計）',money(c.serviceBase))+item('消費税',money(c.tax))+item('立替金（税込）',money(c.advance))+item('請求金額（計算値）',money(c.calculatedInvoice))+
+ (c.invoice!=null&&c.calculatedInvoice!=null&&c.invoice!==c.calculatedInvoice?'<p class="acctNote" style="grid-column:1/-1;color:#a33129;margin:0">請求金額と内訳の差は'+signedMoney(round(c.invoice-c.calculatedInvoice))+'です。請求書の金額と消費税を確認してください。</p>':'')+item('源泉徴収対象額（税抜）',r.withholding==='あり'?money(c.withholdingBase):'—')+item('源泉徴収額',r.withholding==='未確認'?'未確認':money(c.withheld))+item('入金予定額',r.withholding==='未確認'?'未確認':money(c.expected))+item('差額（振込金額 − 入金予定額）',signedMoney(c.difference))}else html=item(edit.kind==='advances'?'按分額（参考）':'経費計上額',money(costCalc(r)));$('acctCalculated').innerHTML=(edit.kind==='sales'?'<p class="acctNote" style="grid-column:1/-1;margin:0">消費税は請求書の確定額を優先します。通常は税抜人件費と機材費の合計の10％（円未満切り捨て）。新規手入力は請求額から税込立替金と税抜報酬を引き、1円差のみ自動調整します。源泉徴収は選択した税抜金額から計算し、消費税・立替金を含めません。手入力で変更でき、空欄に戻すと自動計算に戻ります。請求金額が未入力の場合、入金予定額は計算上の請求金額を使用します。</p>':'')+html+(edit.legacyTax?'<p class="acctNote">旧版の立替金に旧版の立替金消費税を加算しました。請求書の税込立替金と消費税を照合して保存してください。</p>':'')}
 function inputEvent(e){const t=e.target,k=t.dataset.field;if(!edit||!k)return;
  // The custom keyboard emits input followed by change. Ignore duplicate text change events.
  if(e.type==='change'&&t.tagName==='INPUT'&&t.type==='text')return;
@@ -285,6 +305,7 @@ function inputEvent(e){const t=e.target,k=t.dataset.field;if(!edit||!k)return;
   if(base!==null&&num(r.serviceTax)===Math.floor(base/10))r.serviceTax='';
  }
  if(edit.kind==='sales'){
+  if(k==='advance'&&num(t.value)!==num(r.advance))delete r.advanceBreakdown;
   if(k==='withholdingBasis'&&r[k]!==t.value){r.withheld='';edit.basisChosen=true}
   if(k==='withholding'&&r.withholding!==t.value)r.withheld='';
   if((k==='client'||k==='clientInvoiceNo')&&r[k]!==t.value&&!edit.basisChosen&&!edit.id){
@@ -299,6 +320,12 @@ function saveRecord(){if(!edit||edit.receiptBusy)return;const r=edit.row,k=edit.
  if(!r.client.trim()||!r.project.trim())errors.push('クライアント名・案件名');for(const x of ['invoice','labor'])if(num(r[x])===null||num(r[x])<0)errors.push(x==='invoice'?'請求金額':'人件費');for(const x of ['equipment','advance','serviceTax','received','withheld'])if(r[x]!==''&&(num(r[x])===null||num(r[x])<0))errors.push('金額');for(const x of ['dueDate','paidDate','shootStart'])if(r[x]&&!validDate(r[x]))errors.push('支払期日・入金日・撮影日');}else{if(!r.category||!r.content.trim())errors.push('項目・内容');if(num(r.amount)===null||num(r.amount)<0)errors.push('金額');if(num(r.rate)===null||num(r.rate)<0||num(r.rate)>100)errors.push('按分割合（0〜100）')}if(errors.length){$('acctFormError').textContent='確認してください：'+[...new Set(errors)].join('、');return}const next=clone(state),id=edit.id|| (globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2)),row={...r,id};delete row.template;if(k==='sales'){if(row.withholding==='あり'&&(edit.basisChosen||!edit.id||state.sales.find(x=>x.id===id)?.withholding!=='あり'))row.basisSavedAt=Date.now();delete row.tax;delete row.laborTax;delete row.advanceTax;delete row.advanceTaxRate;delete row.legacyReview;row.advanceInclusive=true;}const i=next[k].findIndex(x=>x.id===id);if(i<0)next[k].push(row);else next[k][i]=row;if(commit(next)){if(year!=='all'&&recordYear(k,row)!==year)year=recordYear(k,row);dlg.close();render()}}
 function masterAction(b){const k=b.dataset.masterAdd||b.dataset.masterDelete;if(!['categories','payments','receipts','contents'].includes(k))return;const next=clone(state);if(b.dataset.masterAdd){const input=$(k==='categories'?'acctNewCategory':'acctNew'+k),v=input.value.trim();if(!v||k==='categories'&&standard.includes(canonical(v))||next.master[k].some(x=>(k==='categories'?x.name:x)===v))return;next.master[k].push(k==='categories'?{name:v,rate:''}:v)}else{if(!confirm('このマスタ項目を削除しますか？既存記録は残ります。'))return;next.master[k].splice(Number(b.dataset.index),1)}if(commit(next))render()}
 function init(){root=$('placeholder');restore();root.innerHTML='<div class="acctHead"><div class="heading pageTitleBar"><h1 id="placeholderTitle">経費管理</h1><div class="acctHeadActions"><select id="acctYear" aria-label="集計年"></select><button class="primary" id="acctAdd" type="button">＋ 追加</button></div></div><div class="acctTabs" role="tablist">'+tabs.map(([k,v])=>'<button type="button" role="tab" data-acct-tab="'+k+'">'+v+'</button>').join('')+'</div>'+(loadFailed?'<p class="acctNote">保存データの読み込みに失敗しました。上書きは停止しています。</p>':'')+'</div><div id="acctBody" class="acctBody"></div>';document.body.insertAdjacentHTML('beforeend','<dialog id="acctDialog" aria-labelledby="acctDialogTitle"><div class="pickerhead"><h2 id="acctDialogTitle"></h2><button type="button" id="acctClose" class="iconbtn" aria-label="閉じる">×</button></div><div class="acctDialogBody"><div id="acctFormFields" class="acctFormFields"></div><div id="acctCalculated" class="acctDetails"></div><p id="acctFormError" role="alert"></p></div><div class="acctDialogFoot"><button id="saleDelete" hidden type="button" class="quiet acctDelete">削除</button><button id="acctCancel" class="quiet" type="button">キャンセル</button><button id="acctSave" class="primary" type="button">保存</button></div></dialog>');dlg=$('acctDialog');$('acctYear').onchange=e=>{year=e.target.value;render()};$('acctAdd').onclick=()=>openRecord();$('acctClose').onclick=$('acctCancel').onclick=()=>dlg.close();$('acctSave').onclick=saveRecord;
+ $('acctCalculated').onclick=e=>{
+  if(e.target.id!=='useResidual'||edit?.kind!=='sales')return;
+  const c=saleCalc(edit.row);
+  if(!confirm('逆算した税額 '+money(c.residual)+' を使用しますか？ 通常の税額との差は'+signedMoney(c.residual-c.standardTax)+'です。請求書と照合してください。'))return;
+  edit.row.serviceTax=String(c.residual);edit.row.taxManual=true;updatePreview();
+ };
  $('saleDelete').onclick=()=>{
   if(edit?.kind!=='sales'||!edit.id||!confirm('「'+edit.row.project+'」の売上記録を削除しますか？'))return;
   const next=clone(state);next.sales=next.sales.filter(r=>r.id!==edit.id);
@@ -339,7 +366,7 @@ function transferSale(values,link,saveSource){
  const summary=[old?'売上記録を更新':'売上記録に追加',values.client,values.clientInvoiceNo||'取引先番号 未入力',values.project,'撮影開始 '+values.shootStart,'発行 '+values.date+' ／ 期日 '+values.dueDate,'人件費 '+money(values.labor)+' ／ 機材費 '+money(values.equipment),'消費税 '+money(values.serviceTax)+' ／ 立替金（税込） '+money(values.advance),'請求額 '+(old?money(old.invoice)+' → ':'')+money(values.invoice),'請求書を履歴保存して転記します。'];
  if(old)summary.push('入金情報・源泉徴収の設定・備考は保持します。');
  if(!confirm(summary.join('\n')))return;
- const row={...(old||blank('sales')),...values,taxManual:false,saleLink:link,id:old?.id||crypto.randomUUID()};
+ const row={...(old||blank('sales')),...values,matchInvoice:false,taxManual:false,saleLink:link,id:old?.id||crypto.randomUUID()};
  if(!old)row.withholdingBasis=priorBasis(row);
  if(index<0)next.sales.push(row);else next.sales[index]=row;
  if(!saveSource(link))return;
