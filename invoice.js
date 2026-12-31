@@ -7,7 +7,7 @@ const get=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))||f}catch{return
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{if($('invStatus'))$('invStatus').textContent='端末への保存に失敗しました。空き容量を確認してください。';return false}};
 const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'});
 const profile=()=>({...blankProfile,...get(PROFILE,{})});
-const fresh=()=>({historyId:'',issue:today(),shoot:'',shootEnd:'',shootRanges:null,version:'1',clientInvoiceNo:'',company:'',contact:'',recipientZip:'',recipientAddress:'',project:'',projectNo:'',due:'',role:'撮影助手(チーフ)',roleCustom:'',issuer:profile(),labor:[{unit:'',days:'1'}],equipment:[],expenses:[]});
+const fresh=()=>({historyId:'',issue:today(),shoot:'',shootEnd:'',shootRanges:null,version:'1',clientInvoiceNo:'',company:'',contact:'',recipientZip:'',recipientAddress:'',project:'',saleProject:'',projectNo:'',due:'',role:'撮影助手(チーフ)',roleCustom:'',issuer:profile(),labor:[{unit:'',days:'1'}],equipment:[],expenses:[]});
 let d={...fresh(),...get(KEY,{})};d.issuer={...profile(),...d.issuer};
 for(const k of ['labor','equipment','expenses'])if(!Array.isArray(d[k]))d[k]=[];
 const roleOptions=['撮影助手(チーフ)','撮影助手(セカンド)','撮影助手(サード)','手入力'];
@@ -77,6 +77,7 @@ function checkReceiptTax(){
  const possible=rows.filter(r=>!r.estimated&&Math.abs(r.taxYen-Math.round(r.gross*rateOf(r)/(100+rateOf(r))))>1);
  const estimated=rows.filter(r=>r.estimated);
  const notes=[];
+ if(d.expenses.some(r=>!isGross(r)&&hasValue(r.amount)))notes.push('旧明細に税込額が未入力の行があります。旧税抜額から計算したまま進めます。');
  if(estimated.length)notes.push(estimated.length+'件の立替金は税額未入力のため、税込額から税額を推定しています。');
  if(possible.length)notes.push(possible.length+'件で入力税額が税率からの目安と2円以上異なります。税率と領収書を確認してください。');
  return !notes.length||confirm(notes.join('\n')+'\n支払額は変わりません。このまま進めますか？');
@@ -147,8 +148,6 @@ const cell=(k,v,i,group,type='text',mode='',label=k)=>'<input aria-label="'+esc(
 const labeled=(label,html,wide=false)=>'<label class="invField'+(wide?' invWide':'')+'"><span>'+label+'</span>'+html+'</label>';
 function expenseFields(r,i){
  const input=(k,label)=>labeled(label,cell(k,r[k]??'',i,'expenses','text','numeric',label));
- if(!isGross(r))return labeled('金額（税抜・円）',cell('amount',r.amount,i,'expenses','text','decimal','金額（税抜）'),true)+
-  '<button type="button" class="quiet invWide" data-gross="'+i+'">領収書の税込額で入力し直す</button>';
  return input('gross','支払額（税込・円）')+
   input('receiptTax','うち消費税（円）')+
   '<small class="invWide" style="color:#476078;line-height:1.55" data-receipt-info="'+i+'"></small>';
@@ -254,7 +253,7 @@ function render(){syncInvoiceDates(d);normalizeRole(d);d.issuer={...profile(),..
 const box=$('invoice');
 const issue=card('発行情報','M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6',grid(field('issue','発行日','date')+field('version','バージョン','text',d,'',false,'numeric')));
 const recipient=card('請求先','M4 21V5h16v16M9 21v-4h6v4M8 9h1m6 0h1M8 13h1m6 0h1',grid(field('company','会社名','text',d,'',true)+'<div id="invRecipients" class="invZipPanel invWide" style="max-height:32vh;overflow:auto" aria-live="polite"></div>'+field('contact','担当者','text',d,'',true)+zipPanel('recipient')+field('recipientAddress','住所','text',d,'',true)+field('clientInvoiceNo','請求先インボイス番号（任意）','text',d,'',true)+'<div class="invWide" style="font-size:12px;overflow-wrap:anywhere"><span id="recipientRegStatus" role="status"></span> <button type="button" class="quiet" id="regRetry">再照合</button></div>'));
-const project=card('案件情報','M3 7h7l2 2h9v11H3zM3 7V4h7l2 3',grid(field('project','案件名','text',d,'',true)+field('projectNo','案件番号（任意）','text',d,'',true)+'<div id="invShootRanges" class="invWide"></div>'+field('due','支払期日','date',d,'',true)));
+const project=card('案件情報','M3 7h7l2 2h9v11H3zM3 7V4h7l2 3',grid(field('project','案件名')+field('saleProject','売上記録用の案件名').replace('<input ','<input placeholder="空欄なら案件名と同じ" ')+field('projectNo','案件番号（任意）','text',d,'',true)+'<div id="invShootRanges" class="invWide"></div>'+field('due','支払期日','date',d,'',true)));
 const role='<div class="invRoleBlock"><label class="invField"><span>役職</span><select data-field="role" aria-label="役職">'+roleOptions.map(v=>'<option '+(d.role===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label><div id="invCustomRole" '+(d.role==='手入力'?'':'hidden')+'>'+field('roleCustom','役職（手入力）')+'</div></div>';
 const labor=detailCard('撮影助手費','M4 7h16v13H4zM9 7V4h6v3M4 12h16','labor','明細追加','invLaborSum',role);
 const equip=detailCard('機材費','M4 7h16v13H4zM8 7V4h8v3M4 11h16','equipment','機材追加','invEquipSum');
@@ -269,13 +268,19 @@ function saveNotice(message,error=false){const el=$('invSaveNotice');if(!el)retu
 function saveHistory(){if(!regValid())return false;try{const raw=localStorage.getItem(HISTORY),old=raw===null?[]:JSON.parse(raw);if(!Array.isArray(old))throw Error('履歴データを読み込めません');const next=prepareHistory(old,d);const encoded=JSON.stringify(next.rows);localStorage.setItem(HISTORY,encoded);if(localStorage.getItem(HISTORY)!==encoded)throw Error('履歴の保存を確認できません');d=next.record;const draftSaved=put(KEY,d);history();saveNotice((d.shoot?'履歴に保存しました':'下書きとして履歴に保存しました')+'（'+next.rows.length+'件）'+(draftSaved?'':'／編集中データの自動保存に失敗しました'));return true}catch(err){saveNotice('履歴保存に失敗しました。'+(err?.name==='QuotaExceededError'?'端末の保存容量が不足しています。':err?.name==='SecurityError'?'ブラウザの保存設定を確認してください。':'端末の保存設定・空き容量を確認してください。'),true);return false}}
 function history(){const list=$('invHistory');if(!list)return;const a=get(HISTORY,[]);list.innerHTML=a.length?a.map((r,i)=>'<article class="invHistoryRow"><button type="button" class="invHistoryOpen" data-history="'+i+'"><strong>'+esc(r.project||'案件名未入力')+'</strong><span>'+esc(r.company||'請求先未入力')+'</span><span class="invHistoryMeta">'+esc(numberOf(r)||'下書き・撮影日未設定')+'　'+esc(NoggyDates.label(invoiceDates(r)))+'</span><span class="invHistoryAmount">'+esc(yen(calculate(r).total))+'</span></button><button type="button" class="quiet invHistoryDelete" data-delhistory="'+i+'" aria-label="この請求書を履歴から削除">削除</button></article>').join(''):'<p class="invHistoryEmpty">履歴はありません。</p>'}
 function openHistory(){const modal=$('invHistoryDialog');history();if(!modal.open)modal.showModal()}
-function bindHistory(){const modal=$('invHistoryDialog');$('closeInvHistory').onclick=()=>modal.close();modal.addEventListener('click',e=>{const btn=e.target.closest('button');if(!btn)return;const a=btn.dataset;if(a.history!==undefined){const r=get(HISTORY,[])[+a.history];if(!r)return;const loaded=JSON.stringify(r);const saved=get(HISTORY,[]);const isDirty=!saved.some(item=>JSON.stringify(item)===JSON.stringify(d));const hasData=!!(d.project||d.company||d.shoot||d.projectNo||d.contact||d.labor.some(r=>String(r.unit??'').trim())||d.equipment.length||d.expenses.length);if(isDirty&&hasData&&JSON.stringify(d)!==loaded&&!confirm('現在の未保存の入力内容は置き換わります。履歴の請求書を開きますか？'))return;d=JSON.parse(loaded);modal.close();render();update();$('invoiceContent').scrollTop=0;return}if(a.delhistory!==undefined&&confirm('この請求書を履歴から削除しますか？')){const h=get(HISTORY,[]);h.splice(+a.delhistory,1);if(put(HISTORY,h))history()}})}
+function bindHistory(){const modal=$('invHistoryDialog');$('closeInvHistory').onclick=()=>modal.close();modal.addEventListener('click',e=>{const btn=e.target.closest('button');if(!btn)return;const a=btn.dataset;if(a.history!==undefined){const r=get(HISTORY,[])[+a.history];if(!r)return;const loaded=JSON.stringify(r);const saved=get(HISTORY,[]);const isDirty=!saved.some(item=>JSON.stringify(item)===JSON.stringify(d));const hasData=!!(d.project||d.saleProject||d.company||d.shoot||d.projectNo||d.contact||d.labor.some(r=>String(r.unit??'').trim())||d.equipment.length||d.expenses.length);if(isDirty&&hasData&&JSON.stringify(d)!==loaded&&!confirm('現在の未保存の入力内容は置き換わります。履歴の請求書を開きますか？'))return;d=JSON.parse(loaded);modal.close();render();update();$('invoiceContent').scrollTop=0;return}if(a.delhistory!==undefined&&confirm('この請求書を履歴から削除しますか？')){const h=get(HISTORY,[]);h.splice(+a.delhistory,1);if(put(HISTORY,h))history()}})}
 function update(save=true){const role=$('invCustomRole');if(role)role.hidden=d.role!=='手入力';if($('invEffectiveMail'))$('invEffectiveMail').textContent=selectedMail(d)||'未設定';const c=calculate(d);$('invTotal').textContent=yen(c.total);$('invNumber').textContent=numberOf(d)||'撮影日を入力してください';$('invLaborSum').textContent='小計 '+yen(c.l);$('invEquipSum').textContent='小計 '+yen(c.e);$('invExpenseSum').textContent='税込 '+yen(c.advance);
 d.expenses.forEach((r,i)=>{
- if(!isGross(r))return;
  const info=$('invoice').querySelector('[data-receipt-info="'+i+'"]');
  const input=$('invoice').querySelector('[data-group="expenses"][data-i="'+i+'"][data-k="receiptTax"]');
  if(!info||!input)return;
+ input.disabled=!isGross(r);
+ if(!isGross(r)){
+  info.textContent='旧明細の税抜額 '+yen(num(r.amount))+' を集計中です。領収書の税込額を入力すると置き換わります。';
+  info.style.color='#874514';
+  return;
+ }
+ info.style.color='#476078';
  const row=receiptLine(r);
  input.placeholder=hasValue(r.gross)?'目安 '+Math.round(row.gross*rateOf(r)/(100+rateOf(r))):'任意';
  info.textContent=!hasValue(r.gross)?'領収書の税込額を入力してください。税率が混在する場合は税率別に明細を追加します。':row.error?'税込額と税額を確認してください。':'税抜 '+yen(row.amount)+' ／ '+(row.estimated?'推定税額 ':'記載税額 ')+yen(row.taxYen)+(row.estimated?'　領収書に税額があれば入力してください。':'');
@@ -370,7 +375,7 @@ function transferSale(){
  const c=calculate(d);
  if(![c.l,c.e,c.expense,c.expenseTax,c.tax,c.total].every(x=>Number.isSafeInteger(x)&&x>=0)||!c.total){alert('請求金額を確認してください。');return}
  const link=d.saleLink||d.historyId||newHistoryId();
- const fields={date:d.issue,dueDate:d.due,clientInvoiceNo:d.clientInvoiceNo,client:d.company.trim(),shootStart:d.shoot,project:d.project.trim(),invoice:String(c.total),labor:String(c.l),equipment:String(c.e),advance:String(c.advance),advanceBreakdown:c.breakdown,advanceInclusive:true,serviceTax:String(c.tax)};
+ const fields={date:d.issue,dueDate:d.due,clientInvoiceNo:d.clientInvoiceNo,client:d.company.trim(),shootStart:d.shoot,project:String(d.saleProject||'').trim()||d.project.trim(),invoice:String(c.total),labor:String(c.l),equipment:String(c.e),advance:String(c.advance),advanceBreakdown:c.breakdown,advanceInclusive:true,serviceTax:String(c.tax)};
  const saved=NoggyExpense.transferSale(fields,link,actual=>{
   d.saleLink=actual;
   return saveHistory();
@@ -398,18 +403,14 @@ function init(){render();
  if(k==='issuer.registration'&&t.dataset.invoiceFixed){t.value=d.issuer.registration;return}if(k==='recipientZip'||k==='issuer.zip'){const v=formatZip(t.value);t.value=v;if(k==='issuer.zip')d.issuer.zip=v;else d.recipientZip=v;lookupZip(k==='issuer.zip'?'issuer':'recipient')}else if(k==='issuer.tel'){const v=formatPhone(t.value);t.value=v;d.issuer.tel=v}else if(k.startsWith('issuer.'))d.issuer[k.slice(7)]=t.value;else d[k]=t.value;
  if((k==='company'||k==='recipientAddress'||k==='issue')&&!repeatChange)lookupRegistration(true);
  if(k==='clientInvoiceNo'){cancelLookup();d.regAuto=false;delete d.regSince;regStatus('手入力の番号を使用します。');if(e.type==='change'){d[k]=NoggyRegistry.number(t.value);t.value=d[k]}}
- update()}else if(t.dataset.group){d[t.dataset.group][Number(t.dataset.i)][t.dataset.k]=t.value;update()}}
+ update()}else if(t.dataset.group){const row=d[t.dataset.group][Number(t.dataset.i)],key=t.dataset.k;
+ if(t.dataset.group==='expenses'&&key==='gross'&&!isGross(row)){
+  if(!hasValue(t.value))return;
+  delete row.amount;row.receiptTax='';
+ }
+ row[key]=t.value;update()}}
 box.addEventListener('input',input);box.addEventListener('change',input);
 box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset;if(a.zipRetry){lookupZip(a.zipRetry,true);return}if(a.add){const k=a.add;d[k].push(k==='labor'?{unit:'',days:'1'}:k==='equipment'?{name:'',unit:'',days:'1'}:{date:d.shoot||today(),name:'',gross:'',receiptTax:'',tax:'10'});renderRows(k);update();return}
-if(a.gross!==undefined){
- const row=d.expenses[+a.gross];
- const text=prompt('旧税抜額 '+yen(num(row.amount))+'。領収書の税込支払額（円）を入力してください。');
- if(text===null)return;
- const gross=text.normalize('NFKC').replace(/,/g,'').trim();
- if(!/^\d+$/.test(gross)||!Number.isSafeInteger(Number(gross))){alert('税込支払額を円単位で入力してください。');return}
- row.gross=gross;row.receiptTax='';delete row.amount;
- renderRows('expenses');update();return;
-}
 if(a.remove){d[a.remove].splice(+a.i,1);renderRows(a.remove);update();return}
 switch(b.id){case 'regRetry':if(!d.clientInvoiceNo||confirm('現在の番号をクリアして再照合しますか？')){d.regAuto=true;lookupRegistration(true);update()}break;case 'invNew':if(confirm('新しい請求書を作成しますか？現在の内容は履歴保存ボタンで履歴に残せます。')){d=fresh();render();update()}break;
 case 'invSave':saveHistory();break;

@@ -126,9 +126,12 @@ function saleRow(r){
  const day=v=>v?String(v).replace(/-/g,'/'):'—';
  const delta=c.difference;
  return '<button type="button" class="saleRow" data-edit="'+esc(r.id)+'">'+
-  '<span class="saleTitle">'+cell('撮影日',day(r.shootStart))+'<strong>'+esc(r.project||'案件名未入力')+'</strong>'+
-  (c.legacy?'<small>要確認</small>':'')+(c.paid?'<span class="salePaid" aria-label="入金済み">済</span>':'<span class="saleOpen" aria-label="未入金">未</span>')+'<span aria-hidden="true" class="saleEdit">›</span></span>'+
-  '<span class="saleDates">'+cell('請求日',day(r.date))+cell('支払期日',day(r.dueDate))+cell('入金日',day(r.paidDate))+cell('登録番号',r.clientInvoiceNo)+cell('会社名',r.client)+'</span>'+
+  '<span class="saleTitle">'+'<span class="saleShoot" aria-label="撮影日 '+esc(day(r.shootStart))+'">'+esc(day(r.shootStart).replace(/^\d{2}(?=\d{2}\/)/,''))+'</span>'+
+  '<strong>'+esc(r.project||'案件名未入力')+'</strong>'+
+  '<span class="saleReg" aria-label="登録番号 '+esc(r.clientInvoiceNo||'未入力')+'">'+esc(r.clientInvoiceNo||'—')+'</span>'+
+  '<span class="saleCompany" aria-label="会社名 '+esc(r.client||'未入力')+'">'+esc(r.client||'—')+'</span>'+
+  (c.legacy?'<small>要確認</small>':'')+(c.paid?'<span class="salePaid" aria-label="入金済み">済</span>':'<span class="saleOpen" aria-label="未入金">未</span>')+'</span>'+
+  '<span class="saleDates">'+cell('請求日',day(r.date))+cell('支払期日',day(r.dueDate))+cell('入金日',day(r.paidDate))+'</span>'+
   '<span class="saleAmounts">'+cell('請求金額',money(c.invoice),'saleTotal')+cell('人件費(税抜)',money(c.labor))+cell('機材費(税抜)',money(c.equipment))+cell('立替金(税込)',money(c.advance))+cell('消費税',money(c.tax))+cell('入金額',money(c.received))+cell('源泉徴収額',c.withheld===null?'未確認':money(c.withheld))+cell('差額',signedMoney(delta),delta<0?'saleShort':delta>0?'saleOver':'')+'</span></button>';
 }
 function recordList(rows){

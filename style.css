@@ -633,14 +633,30 @@ input:not([type=range]):not([type=color]):not([type=checkbox]):not([type=radio])
 .salePaid,.saleOpen{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid;font-size:12px;font-weight:800}
 .salePaid{color:#c42232;background:#fff2f2}
 .saleOpen{color:#855419;background:#fff7e6;border-color:#dfc79c}
-.saleEdit{color:#56728c;font-size:18px;line-height:1}
 #saleDelete{margin-right:auto;color:#ac2334}
 #saleDelete[hidden]{display:none}
 @media(max-width:410px){.saleRow .saleDates{gap:8px}.saleRow .saleDates .saleCell:nth-child(-n+3){min-width:103px}.saleRow .saleAmounts{gap:10px}.saleRow .saleAmounts .saleCell{min-width:102px}.saleRow .saleTitle,.saleRow .saleDates,.saleRow .saleAmounts{padding:0 7px}}
 #acctDialog .acctFormFields #acctBasis{grid-column:1/-1}
 #acctDialog .acctFormFields #acctBasis[hidden]{display:none}
-.saleRow .saleDates .saleCell:nth-child(4){margin-left:auto}
-.saleRow .saleDates .saleCell:last-child{min-width:20%}
 .saleRow .saleAmounts{justify-content:space-between;padding-right:34px}
 .saleRow .saleAmounts .saleCell:last-child{min-width:78px}
-.saleRow .saleTitle{padding-right:25px}
+.saleRow .saleTitle{gap:10px;padding:0 9px}
+.saleRow .saleShoot,.saleRow .saleReg{flex:none;color:#385675}
+.saleRow .saleCompany{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 0}
+.saleRow .saleTitle strong{flex:1.3 1 0;margin:0}
+.saleRow .saleDates{position:sticky;left:0;width:100cqw;background:inherit}
+@container (max-width:550px){
+ .saleRow .saleTitle{gap:3px;padding:0 5px;font-size:11px}
+ .saleRow .saleTitle strong{font-size:12px}
+ .saleRow .saleReg{font-size:10.5px;letter-spacing:-.18px}
+ .saleRow .saleCompany{flex:1 1 0}
+ .saleRow .saleTitle .salePaid,.saleRow .saleTitle .saleOpen{width:19px;height:19px;font-size:11px}
+ .saleRow .saleDates{gap:5px;justify-content:space-between}
+ .saleRow .saleDates .saleCell:nth-child(-n+3){min-width:0}
+}
+@container (max-width:346px){
+ .saleRow .saleDates{font-size:10px}
+ .saleRow .saleDates .saleCell{gap:2px}
+ .saleRow .saleDates .saleCell small{font-size:9px}
+ .saleRow .saleTitle strong{font-size:11px}
+}
