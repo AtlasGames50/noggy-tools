@@ -189,5 +189,5 @@ window.NoggySaleDocs=(()=>{
   dialog.onclose=()=>{clear();dialog.remove()};
   dialog.showModal();run();
  }
- return {open};
+ return {open,sourceFor,invoice};
 })();

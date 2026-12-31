@@ -127,6 +127,19 @@ window.NoggyExpenseOnline=async(action,payload={})=>{
  if(meta?.owner!==owner||!meta.enabled)throw Error('共有アカウントを確認してください。');
  return res.data;
 };
+window.ngCanonical=canonical;
+function googleAccount(c,owner){
+ return {owner,publicKey:KEY,async rpc(cmd,args={}){
+  if(!meta?.enabled||meta.owner!==owner)throw Error('共有ログインを確認してください');
+  const result=await c.rpc('noggy_google_manage',{cmd,args});
+  if(result.error)throw Error(result.error.message);
+  return result.data;
+ }};
+}
+window.ngGoogleAccount=async()=>{
+ if(!meta?.enabled||!meta.owner||await authorize()!==meta.owner)throw Error('端末共有にログインしてください');
+ return googleAccount(await connect(),meta.owner);
+};
 const api={authorize,async read(){
  const c=await connect();
  try{await refreshDeviceNames(c)}catch{deviceNames=Object.create(null)}
@@ -179,6 +192,8 @@ async function tick(choice=null){
    meta=latest;engine=createSyncEngine({store,api,meta});
    const result=await engine.cycle(choice);
    if(result.status==='reload')return;
+   if(!meta.conflicts['expense.state']&&['synced','conflict'].includes(result.status))
+    window.NoggyGoogle?.sync(googleAccount(client,meta.owner),meta.bases['expense.state']);
    info(result.status==='synced'?'同期完了':result.status==='conflict'?'同期確認':result.status==='waiting'?'反映待ち':'同期待ち');
    showConflicts()
   })

@@ -1,0 +1,98 @@
+// Noggy Tools 専用。接続キーを含むため、共有・公開しないでください。
+const NG_CONFIG = __CONFIG__;
+const NG_TOKEN = '__TOKEN__';
+function setup(){
+ const root=DriveApp.getFolderById(NG_CONFIG.root);
+ if(root.isTrashed()||root.getSharingAccess()!==DriveApp.Access.PRIVATE||root.getViewers().length||root.getEditors().length)throw Error('連携先を本人専用にしてください');
+ Object.keys(NG_CONFIG).filter(y=>/^\d{4}$/.test(y)).forEach(y=>SpreadsheetApp.openById(NG_CONFIG[y].book).getName());
+ request_('hello');
+ const old=ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='syncNoggy');
+ ScriptApp.newTrigger('syncNoggy').timeBased().everyMinutes(5).create();
+ old.forEach(t=>ScriptApp.deleteTrigger(t));
+ syncNoggy();
+}
+function request_(cmd,args){
+ const res=UrlFetchApp.fetch('https://xadcwkfnzarvqkzfnwsc.supabase.co/rest/v1/rpc/noggy_google_pull',{
+  method:'post',headers:{apikey:'__PUBLIC__'},contentType:'application/json',
+  payload:JSON.stringify({cmd,token:NG_TOKEN,args:args||{}}),muteHttpExceptions:true,followRedirects:false
+ });
+ if(res.getResponseCode()!==200)throw Error('連携を確認してください '+res.getResponseCode());
+ return JSON.parse(res.getContentText());
+}
+function private_(f){
+ if(f.isTrashed()||f.getSharingAccess()!==DriveApp.Access.PRIVATE||f.getViewers().length||f.getEditors().length)throw Error('保存先の共有設定を確認してください');
+ return f;
+}
+function year_(year){
+ if(!/^\d{4}$/.test(year))throw Error('年度が不正です');
+ const props=PropertiesService.getScriptProperties();
+ let entry=NG_CONFIG[year]||JSON.parse(props.getProperty(year)||'null');
+ if(!entry){
+  const folder=private_(DriveApp.getFolderById(NG_CONFIG.root)).createFolder(year+'年');
+  const book=SpreadsheetApp.create(year+'年 経理管理（Noggy Tools 自動連携）');
+  DriveApp.getFileById(book.getId()).moveTo(folder);
+  book.getSheets()[0].setName('売上記録');
+  entry={folder:folder.getId(),book:book.getId()};
+ }
+ props.setProperty(year,JSON.stringify(entry));
+ return entry;
+}
+function saveFile_(job){
+ const f=private_(DriveApp.getFolderById(year_(job.meta.year).folder));
+ const dirs=f.getFoldersByName(job.meta.kind);
+ const folder=dirs.hasNext()?private_(dirs.next()):f.createFolder(job.meta.kind);
+ const name=job.meta.name+'_'+job.key.slice(0,20)+'.'+job.meta.ext;
+ const old=folder.getFilesByName(name);
+ const file=old.hasNext()?private_(old.next()):folder.createFile(Utilities.newBlob(Utilities.base64Decode(job.bytes.replace(/\s/g,'')),job.meta.type,name));
+ if(file.getSize()!==job.meta.size)throw Error('サイズ不一致');
+ request_('file',{key:job.key,link:'https://drive.google.com/file/d/'+file.getId()+'/view'});
+}
+function writeBook_(year,tabs,links){
+ const id=year_(year).book;
+ private_(DriveApp.getFileById(id));
+ const book=SpreadsheetApp.openById(id);
+ for(const title of Object.keys(tabs)){
+  const rows=tabs[title].map(r=>r.map(v=>{
+   if(v&&typeof v==='object')return v.keys.map(k=>{if(!links[k])throw Error('資料が未保存です');return links[k]}).join('\n');
+   return typeof v==='string'&&/^\s*[=+@-]/.test(v)?"'"+v:v;
+  }));
+  const s=book.getSheetByName(title)||book.insertSheet(title),w=rows[0].length,h=rows.length,old=s.getLastRow();
+  if(h>s.getMaxRows())s.insertRowsAfter(s.getMaxRows(),h-s.getMaxRows());
+  s.getRange(1,1,h,w).setValues(rows);
+  if(old>h)s.getRange(h+1,1,old-h,w).clearContent();
+  s.setFrozenRows(1);s.getRange(1,1,1,w).setBackground('#204968').setFontColor('#ffffff').setFontWeight('bold');
+  rows[0].forEach((label,j)=>{
+   if(/会社名|案件名|内容|項目|登録番号/.test(label))s.setColumnWidth(j+1,210);
+   if(h>1&&/^(請求書|領収書)$/.test(label)){
+    const rich=rows.slice(1).map(r=>{
+     if(r[j]==='PDF再試行中')return [SpreadsheetApp.newRichTextValue().setText(r[j]).build()];
+     const urls=r[j]?r[j].split('\n'):[];
+     const names=urls.map((_,i)=>urls.length===1?'開く':String(i+1));
+     const builder=SpreadsheetApp.newRichTextValue().setText(names.join('  '));
+     let offset=0;
+     urls.forEach((url,i)=>{builder.setLinkUrl(offset,offset+names[i].length,url);offset+=names[i].length+2});
+     return [builder.build()];
+    });
+    s.getRange(2,j+1,h-1,1).setRichTextValues(rich);
+   }
+  });
+ }
+}
+function syncNoggy(){
+ const lock=LockService.getScriptLock();if(!lock.tryLock(1000))return;
+ try{
+  const start=Date.now();
+  while(Date.now()-start<200000){
+   const job=request_('next');
+   if(job.key){saveFile_(job);continue}
+   if(job.report){
+    const years=new Set(Object.keys(job.report).filter(y=>/^\d{4}$/.test(y)).concat(PropertiesService.getScriptProperties().getKeys().filter(y=>/^\d{4}$/.test(y))));
+    for(const year of years)writeBook_(year,job.report[year]||job.report.empty,job.links||{});
+    SpreadsheetApp.flush();
+    request_('done',{version:job.version,retry:job.report.retry});
+   }
+   break;
+  }
+ }catch(e){try{request_('error')}catch(_){}throw e}finally{lock.releaseLock()}
+}
+
