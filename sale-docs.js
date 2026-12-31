@@ -72,10 +72,11 @@ window.NoggySaleDocs=(()=>{
   const refs=()=>isInvoice?(R.valid(row.invoiceFile)?[row.invoiceFile]:[]):R.refs(row);
   const source=isInvoice?sourceFor(row):null;
   let attached=!!(isInvoice&&refs().length&&!source);
-  if(source){
+  const draft=isInvoice&&!source&&!row.saleLink&&String(row.id).startsWith('sheet-sales-')?NoggyInvoice.draftFromSale(row):null;
+  if(source||draft){
    const edit=document.createElement('button');
    edit.className='primary';edit.textContent='請求書で編集';
-   edit.onclick=()=>{if(NoggyInvoice.editFromSale(source,row.saleLink))dialog.close()};
+   edit.onclick=()=>{if(NoggyInvoice.editFromSale(source||draft,row.saleLink||draft?.saleLink))dialog.close()};
    q('.docInputs').prepend(edit);
   }
   let dispose;
@@ -153,9 +154,16 @@ window.NoggySaleDocs=(()=>{
     else if(source)q(".docInputs .primary").textContent="請求書で編集";
     const files=refs();
     if(!isInvoice&&!files.length){status.textContent='領収書を追加すると、1つのPDFにまとめて表示します。';return}
+    if(draft){
+     const total=NoggyInvoice.calculate(draft).total;
+     status.textContent='売上から請求書の下書きを作成できます。住所・担当者・撮影日・明細は必要に応じて補ってください。'+
+      (draft.expenses.length?'立替金は合計1行です。税率は仮に10%としています。':'')+
+      (total!==Number(row.invoice)?' 要確認：元の請求額 ¥'+Number(row.invoice).toLocaleString('ja-JP')+' ／ 下書き ¥'+total.toLocaleString('ja-JP'):'');
+     if(!attached)return;
+    }
     const result=isInvoice?await invoice(row,source,attached):await combine(files);
     if(!dialog.open)return;
-    status.textContent=[result.note,result.count?result.count+'ページ':''].filter(Boolean).join(' ｜ ');
+    status.textContent=[draft?status.textContent:result.note,result.count?result.count+'ページ':''].filter(Boolean).join(' ｜ ');
     if(!result.blob)return;
     url=URL.createObjectURL(result.blob);
     for(const a of links.querySelectorAll('a'))a.href=url;

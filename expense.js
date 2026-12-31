@@ -422,6 +422,13 @@ function transferSale(values,link,source){
  const clean=s=>String(s||'').normalize('NFKC').replace(/\s/g,'').toLowerCase();
  const next=clone(state);
  let index=next.sales.findIndex(r=>r.saleLink===link);
+ if(link.startsWith('from-sale:')){
+  index=next.sales.findIndex(r=>r.id===link.slice('from-sale:'.length));
+  if(index<0||(next.sales[index].saleLink&&next.sales[index].saleLink!==link)){
+   alert('転記元の売上が削除または変更されています。売上記録を開き直してください。');return
+  }
+  source={...source,originalInvoice:values.invoice};
+ }
  if(index<0){
   const same=next.sales.filter(r=>clean(r.client)===clean(values.client)&&clean(r.project)===clean(values.project)&&(r.shootStart?r.shootStart===values.shootStart:r.date===values.date));
   if(same.length>1){alert('同じ会社名・案件名・日付の売上が複数あります。売上記録をご確認ください。');return}
@@ -435,6 +442,8 @@ function transferSale(values,link,source){
  if(old&&(clean(old.client)!==clean(values.client)||clean(old.project)!==clean(values.project))&&!confirm('転記先は「'+old.client+' ／ '+old.project+'」です。この売上を上書きしますか？ 別案件はキャンセルして請求書の「新規」から作成してください。'))return;
  if(old?.clientInvoiceNo&&!values.clientInvoiceNo&&clean(old.client)===clean(values.client))values.clientInvoiceNo=old.clientInvoiceNo;
  const summary=[old?'売上記録を更新':'売上記録に追加',values.client,values.clientInvoiceNo||'取引先番号 未入力',values.project,...(values.shootStart?['撮影開始 '+values.shootStart]:[]),'発行 '+values.date+' ／ 期日 '+values.dueDate,'人件費 '+money(values.labor)+' ／ 機材費 '+money(values.equipment),'消費税 '+money(values.serviceTax)+' ／ 立替金（税込） '+money(values.advance),'請求額 '+(old?money(old.invoice)+' → ':'')+money(values.invoice),'請求書の明細も売上に保存します。履歴は変更しません。'];
+ if(old&&link.startsWith('from-sale:')&&Number(old.invoice)!==Number(values.invoice)&&
+   !confirm('元の請求額 '+money(old.invoice)+' を '+money(values.invoice)+' に変更します。入金額と源泉徴収額は変わりません。続けますか？'))return;
  if(old)summary.push('入金情報・源泉徴収の設定・備考は保持します。');
  if(!confirm(summary.join('\n')))return;
  const row={...(old||blank('sales')),...values,matchInvoice:false,taxManual:false,saleLink:link,id:old?.id||crypto.randomUUID()};
