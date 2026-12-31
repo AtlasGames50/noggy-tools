@@ -642,14 +642,14 @@ input:not([type=range]):not([type=color]):not([type=checkbox]):not([type=radio])
 .saleRow .saleAmounts .saleCell:last-child{min-width:78px}
 .saleRow .saleTitle{gap:10px;padding:0 9px}
 .saleRow .saleShoot,.saleRow .saleReg{flex:none;color:#385675}
-.saleRow .saleCompany{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 0}
+.saleRow .saleCompany{min-width:0;flex:0 1 auto;white-space:normal;overflow-wrap:anywhere;text-wrap:balance;font-size:14px;font-weight:800;line-height:1.3;color:#164d76}
 .saleRow .saleTitle strong{flex:1.3 1 0;margin:0}
 .saleRow .saleDates{position:sticky;left:0;width:100cqw;background:inherit}
 @container (max-width:550px){
  .saleRow .saleTitle{gap:3px;padding:0 5px;font-size:11px}
  .saleRow .saleTitle strong{font-size:12px}
  .saleRow .saleReg{font-size:10.5px;letter-spacing:-.18px}
- .saleRow .saleCompany{flex:1 1 0}
+ .saleRow .saleCompany{font-size:12px}
  .saleRow .saleTitle .salePaid,.saleRow .saleTitle .saleOpen{width:19px;height:19px;font-size:11px}
  .saleRow .saleDates{gap:5px;justify-content:space-between}
  .saleRow .saleDates .saleCell:nth-child(-n+3){min-width:0}
@@ -709,3 +709,16 @@ dialog.saleDocs{width:min(94vw,760px);max-width:96vw;max-height:90dvh;padding:0;
 .docNav .quiet{padding:5px 14px}
 .docNav button:disabled{opacity:.4}
 .docView canvas{display:block;width:100%;height:auto;border:1px solid #d0deee;margin-bottom:10px}
+
+.saleWrap .saleTitle{height:auto;min-height:26px;padding-block:2px}
+.saleWrap .saleTitle strong{flex:1 0 4.5em;min-width:0}
+.saleWrap .saleTitle .salePaid,.saleWrap .saleTitle .saleOpen{flex-shrink:0}
+@container (max-width:400px){
+ .saleWrap .saleTitle strong{flex-basis:3.5em}
+ .saleWrap .saleCompany{font-size:12px;letter-spacing:-.15px}
+}
+@container (max-width:345px){
+ .saleWrap .saleTitle{flex-wrap:wrap;row-gap:2px}
+ .saleWrap .saleCompany{flex-basis:100%}
+}
+.saleWrap .saleTitle:has(>small){flex-wrap:wrap}
