@@ -7,6 +7,80 @@ const get=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))||f}catch{return
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{if($('invStatus'))$('invStatus').textContent='端末への保存に失敗しました。空き容量を確認してください。';return false}};
 const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'});
 const profile=()=>({...blankProfile,...get(PROFILE,{})});
+const SEAL='noggy-local-seal-v1';
+let seal=get(SEAL,null), sealImage=null, loading=null;
+function loadSeal(){
+ sealImage=null;
+ if(!seal?.id||!seal.png?.startsWith('data:image/png;base64,'))return Promise.resolve();
+ const image=new Image(),current=seal;
+ image.src=current.png;
+ return image.decode().then(()=>{
+  if(seal!==current)return;
+  sealImage=image;
+  window.NoggyPreview?.refresh('invoice');
+ }).catch(()=>{});
+}
+loading=loadSeal();
+async function readySeal(x){
+ if(!x.sealId)return;
+ await loading;
+ if(!sealImage||x.sealId!==seal?.id)throw Error('請求元・振込先設定で元の電子印鑑を登録するか、押印をオフにしてください。');
+}
+async function prepareSeal(file){
+ const bytes=await file.arrayBuffer(),header=new DataView(bytes);
+ if(bytes.byteLength<24||header.getUint32(0)!==0x89504e47||header.getUint32(4)!==0x0d0a1a0a)throw Error('PNGファイルを選択してください。');
+ if(header.getUint32(16)*header.getUint32(20)>16000000)throw Error('画像を1600万画素以内に縮小してください。');
+ const image=new Image(),url=URL.createObjectURL(file);
+ try{image.src=url;await image.decode()}catch{throw Error('PNGを読み込めませんでした。')}finally{URL.revokeObjectURL(url)}
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+ const w=canvas.width=image.naturalWidth,h=canvas.height=image.naturalHeight;
+ ctx.drawImage(image,0,0);
+ const pixels=ctx.getImageData(0,0,w,h).data;
+ let left=w,right=-1,top=h,bottom=-1;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  if(!pixels[(y*w+x)*4+3])continue;
+  left=Math.min(x,left);right=Math.max(x,right);top=Math.min(y,top);bottom=y;
+ }
+ if(right<0)throw Error('画像がすべて透明です。');
+ const width=right-left+1,height=bottom-top+1,scale=Math.min(1,240/Math.max(width,height));
+ canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
+ ctx.imageSmoothingQuality='high';
+ ctx.drawImage(image,left,top,width,height,0,0,canvas.width,canvas.height);
+ const id=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+ return {id,png:canvas.toDataURL('image/png')};
+}
+function sealControls(){
+ const area=$('invSeal'),draft=d;
+ area.innerHTML=`<strong>電子印鑑</strong>
+ <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+ <img alt="登録した電子印鑑" width="48" height="48" style="object-fit:contain" hidden>
+ <button type="button" class="quiet" id="sealChoose">${seal?'PNGを変更':'電子印鑑登録（PNG）'}</button>
+ <input type="file" accept=".png,image/png" id="sealFile" hidden>
+ ${seal?'<button type="button" class="quiet" id="sealRemove">削除</button>':''}</div>
+ <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="sealOn" style="width:20px;height:20px">この請求書に押印する</label>
+ <small role="status">画像はこの端末のブラウザにのみ保存されます。</small>`;
+ const toggle=$('sealOn'),file=$('sealFile'),status=area.querySelector('small');
+ if(seal){const img=area.querySelector('img');img.src=seal.png;img.hidden=false}
+ toggle.checked=!!d.sealId;toggle.disabled=!seal&&!d.sealId;
+ if(d.sealId&&d.sealId!==seal?.id)status.textContent='元のPNGを再登録するか、押印をオフにしてください。';
+ toggle.onchange=()=>{d.sealId=toggle.checked?seal.id:'';sealControls();update()};
+ $('sealChoose').onclick=()=>file.click();
+ if(seal)$('sealRemove').onclick=()=>{
+  if(!confirm('電子印鑑を削除しますか？ 過去の請求書を押印付きで再出力するには元のPNGが必要です。'))return;
+  localStorage.removeItem(SEAL);seal=null;sealImage=null;d.sealId='';sealControls();update();
+ };
+ file.onchange=async()=>{
+  const f=file.files[0];if(!f)return;
+  status.textContent='画像を調整中…';
+  try{
+   const next=await prepareSeal(f);
+   if(d!==draft||!file.isConnected)return;
+   if(seal&&seal.id!==next.id&&!confirm('印鑑を変更しますか？ 過去の請求書を押印付きで再出力するには元のPNGが必要です。')){sealControls();return}
+   if(!put(SEAL,next))throw Error('保存できません。空き容量を確認してください。');
+   seal=next;loading=loadSeal();d.sealId=next.id;sealControls();update();
+  }catch(e){status.textContent=e.message;file.value=''}
+ };
+}
 const fresh=()=>({historyId:'',issue:today(),shoot:'',shootEnd:'',shootRanges:null,version:'1',clientInvoiceNo:'',company:'',contact:'',recipientZip:'',recipientAddress:'',project:'',saleProject:'',projectNo:'',due:'',role:'撮影助手(チーフ)',roleCustom:'',issuer:profile(),labor:[{unit:'',days:'1'}],equipment:[],expenses:[]});
 let d={...fresh(),...get(KEY,{})};d.issuer={...profile(),...d.issuer};
 for(const k of ['labor','equipment','expenses'])if(!Array.isArray(d[k]))d[k]=[];
@@ -104,7 +178,7 @@ line(26,109,230,109,'#555',.7);
 t(x.recipientZip?'〒'+x.recipientZip:'',26,121,7.5);fitText(x.recipientAddress,26,133,207,7.5);
 const q=x.issuer;
 line(251,94,394,94,'#555',.7);line(394,94,394,165,'#555',.7);line(394,165,251,165,'#555',.7);line(251,165,251,94,'#555',.7);
-[q.name,q.zip?'〒'+q.zip:'',q.address,'℡：'+formatPhone(q.tel),'Mail：'+selectedMail(x)].forEach((v,i)=>fitText(v,257,106+i*12,131,7.5));
+[q.name,q.zip?'〒'+q.zip:'',q.address,'℡：'+formatPhone(q.tel),'Mail：'+selectedMail(x)].forEach((v,i)=>fitText(v,257,106+i*12,x.sealId&&i<2?104:131,7.5));
 t('下記の通り、ご請求申し上げます。',26,158,8);
 rect(26,184,368,34,'#f0f1f2');t('ご請求金額',38,205,10,true);fitText(yen(c.total),350,206,220,23,true,'right');t('（税込）',384,205,8,false,'right');
 const hasProjectNo=String(x.projectNo??'').trim()!=='';let detailY=242;
@@ -139,6 +213,10 @@ rect(26,y-3,368,23,'#353a40');t(totalLabel(c),36,y+12,8.7,true,'left',235,'#fff'
 t('支払期日',26,y,8,true);t(date(x.due),94,y,8);line(26,y+6,394,y+6);y+=17;t('振込先',26,y,8,true);fitText(q.bank,94,y,300,7.2);return {pages}}
 function draw(canvas,p,i,x,scale=1){canvas.width=Math.round(2480*scale);canvas.height=Math.round(3508*scale);const ctx=canvas.getContext('2d',{alpha:false});ctx.setTransform(canvas.width/420,0,0,canvas.height/594,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,420,594);ctx.textBaseline='alphabetic';
 for(const a of p.pages[i]){if(a[0]==='t'){const [,v,x,y,size,bold,align,max,color]=a;ctx.font=(bold?'600 ':'400 ')+size+'px -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans CJK JP", sans-serif';ctx.textAlign=align;ctx.fillStyle=color;if(max)ctx.fillText(v,x,y,max);else ctx.fillText(v,x,y)}else if(a[0]==='l'){ctx.strokeStyle=a[5];ctx.lineWidth=a[6];ctx.beginPath();ctx.moveTo(a[1],a[2]);ctx.lineTo(a[3],a[4]);ctx.stroke()}else{ctx.fillStyle=a[5];ctx.fillRect(a[1],a[2],a[3],a[4])}}
+if(i===0&&x.sealId&&x.sealId===seal?.id&&sealImage){
+ const width=sealImage.naturalWidth,height=sealImage.naturalHeight,k=24/Math.max(width,height);
+ ctx.drawImage(sealImage,377-width*k/2,110-height*k/2,width*k,height*k);
+}
 if(p.pages.length>1){ctx.fillStyle='#555';ctx.font='7px sans-serif';ctx.textAlign='center';ctx.fillText((i+1)+' / '+p.pages.length,210,585)}}
 const field=(k,label,type='text',obj=d,prefix='',wide=false,mode='')=>'<label class="invField'+(wide?' invWide':'')+'"><span>'+label+'</span><input type="'+type+'" aria-label="'+esc(label)+'" data-field="'+prefix+k+'" value="'+esc(obj[k])+'"'+(mode?' inputmode="'+mode+'"':'')+(type==='text'?' autocomplete="off"':'')+(prefix==='issuer.'&&k==='registration'&&obj[k]?' readonly aria-readonly="true" data-invoice-fixed="1"':'')+'></label>';
 const cell=(k,v,i,group,type='text',mode='',label=k)=>'<input aria-label="'+esc(label)+'" type="'+type+'" '+(mode?'inputmode="'+mode+'" ':'')+'data-group="'+group+'" data-i="'+i+'" data-k="'+k+'" value="'+esc(v)+'">';
@@ -330,9 +408,9 @@ const equip=detailCard('機材費','M4 7h16v13H4zM8 7V4h8v3M4 11h16','equipment'
 const expenses=detailCard('立替金明細','M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6','expenses','立替金追加','invExpenseSum');
 const summary=card('集計','M5 4h14v16H5zM8 8h8M8 12h2m4 0h2M8 16h2m4 0h2','<div id="invSummary"></div>');
 const issuerFields=field('department','所属','text',d.issuer,'issuer.')+field('name','氏名','text',d.issuer,'issuer.')+zipPanel('issuer')+field('address','住所','text',d.issuer,'issuer.',true)+field('tel','電話番号','tel',d.issuer,'issuer.',true)+field('mail','通常のメールアドレス','text',d.issuer,'issuer.',true)+field('lightupMail','株式会社ライトアップ用メールアドレス','text',d.issuer,'issuer.',true)+field('registration','登録番号（任意）','text',d.issuer,'issuer.',true)+field('bank','振込先','text',d.issuer,'issuer.',true);
-const profileCard='<details class="listPaper invCard invProfile" id="invProfile"><summary>請求元・振込先設定</summary>'+grid(issuerFields+'<div class="invEffectiveMail">今回のメールアドレス<output id="invEffectiveMail"></output></div>')+'<div class="invFoot invProfileFoot"><button class="quiet" id="invImport">初期設定を読込</button><button class="primary" id="invDefault">デフォルト保存</button><input id="invFile" type="file" accept=".json,application/json" hidden></div></details>';
+const profileCard='<details class="listPaper invCard invProfile" id="invProfile"><summary>請求元・振込先設定</summary>'+grid(issuerFields+'<div class="invWide" id="invSeal" style="display:grid;gap:10px"></div>'+'<div class="invEffectiveMail">今回のメールアドレス<output id="invEffectiveMail"></output></div>')+'<div class="invFoot invProfileFoot"><button class="quiet" id="invImport">初期設定を読込</button><button class="primary" id="invDefault">デフォルト保存</button><input id="invFile" type="file" accept=".json,application/json" hidden></div></details>';
 box.innerHTML='<div class="heading invHeading pageTitleBar"><h1>請求書作成</h1><div class="invHeadingActions"><button class="quiet" id="invNew">新規</button><button class="quiet" id="invSave">履歴保存</button></div></div><div id="invSaveNotice" class="invSaveNotice" role="status" aria-live="polite" hidden></div><div class="content invContent" id="invoiceContent"><section class="invHero"><small>ご請求金額（税込）</small><strong id="invTotal"></strong><span id="invNumber"></span></section><div class="invFormCards">'+issue+recipient+project+labor+equip+expenses+summary+profileCard+'</div><div id="invStatus" role="status"></div></div><div class="invActions"><button class="quiet" id="invImage">画像保存</button><button class="primary" id="invPDF">PDF保存</button></div>';
-bindRecipients();NoggyDates.mount($('invShootRanges'),d.shootRanges,rows=>{d.shootRanges=rows;syncInvoiceDates(d);update()},'撮影日');for(const k of ['labor','equipment','expenses'])renderRows(k);history();update(false);lookupRegistration()}
+sealControls();bindRecipients();NoggyDates.mount($('invShootRanges'),d.shootRanges,rows=>{d.shootRanges=rows;syncInvoiceDates(d);update()},'撮影日');for(const k of ['labor','equipment','expenses'])renderRows(k);history();update(false);lookupRegistration()}
 let noticeTimer=null;
 function saveNotice(message,error=false){const el=$('invSaveNotice');if(!el)return;clearTimeout(noticeTimer);el.textContent=message;el.classList.toggle('invSaveError',error);el.hidden=false;if(!error)noticeTimer=setTimeout(()=>{if(el.isConnected)el.hidden=true},4000)}
 function saveHistory(){if(!regValid())return false;try{const raw=localStorage.getItem(HISTORY),old=raw===null?[]:JSON.parse(raw);if(!Array.isArray(old))throw Error('履歴データを読み込めません');const next=prepareHistory(old,d);const encoded=JSON.stringify(next.rows);localStorage.setItem(HISTORY,encoded);if(localStorage.getItem(HISTORY)!==encoded)throw Error('履歴の保存を確認できません');d=next.record;const draftSaved=put(KEY,d);history();saveNotice((d.shoot?'履歴に保存しました':'下書きとして履歴に保存しました')+'（'+next.rows.length+'件）'+(draftSaved?'':'／編集中データの自動保存に失敗しました'));return true}catch(err){saveNotice('履歴保存に失敗しました。'+(err?.name==='QuotaExceededError'?'端末の保存容量が不足しています。':err?.name==='SecurityError'?'ブラウザの保存設定を確認してください。':'端末の保存設定・空き容量を確認してください。'),true);return false}}
@@ -496,7 +574,7 @@ function init(){render();
 box.addEventListener('input',input);box.addEventListener('change',input);
 box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset;if(a.zipRetry){lookupZip(a.zipRetry,true);return}if(a.add){const k=a.add;d[k].push(k==='labor'?{unit:'',days:'1'}:k==='equipment'?{name:'',unit:'',days:'1'}:{date:d.shoot||today(),name:'',gross:'',receiptTax:'',tax:'10'});renderRows(k);update();return}
 if(a.remove){d[a.remove].splice(+a.i,1);renderRows(a.remove);update();return}
-switch(b.id){case 'regRetry':if(!d.clientInvoiceNo||confirm('現在の番号をクリアして再照合しますか？')){d.regAuto=true;lookupRegistration(true);update()}break;case 'invNew':if(confirm('新しい請求書を作成しますか？現在の内容は履歴保存ボタンで履歴に残せます。')){d=fresh();render();update()}break;
+switch(b.id){case 'regRetry':if(!d.clientInvoiceNo||confirm('現在の番号をクリアして再照合しますか？')){d.regAuto=true;lookupRegistration(true);update()}break;case 'invNew':if(confirm('新しい請求書を作成しますか？現在の内容は履歴保存ボタンで履歴に残せます。')){d=fresh();d.sealId=seal?.id||"";render();update()}break;
 case 'invSave':saveHistory();break;
 case 'invDefault':if(put(PROFILE,d.issuer))$('invStatus').textContent='請求元・振込先の既定値を端末に保存しました。';break;
 case 'invImport':$('invFile').click();break;
@@ -504,7 +582,7 @@ case 'invPDF':case 'invImage':if(!regValid()||!checkReceiptTax())break;if(!Noggy
 }});
 box.addEventListener('change',async e=>{if(e.target.id!=='invFile')return;try{const f=e.target.files[0];if(!f)return;const v=JSON.parse(await f.text());if(v.kind==='noggy-invoice-mail-settings'){if(typeof v.mail!=='string'||typeof v.lightupMail!=='string'||!v.mail.includes('@')||!v.lightupMail.includes('@'))throw Error('メールアドレス設定が不正です');const mails={mail:v.mail,lightupMail:v.lightupMail};if(put(PROFILE,{...profile(),...mails})){d.issuer={...d.issuer,...mails};render();update();$('invProfile').open=true;$('invStatus').textContent='メールアドレス2件を既定値に追加しました。'}return}const p={...blankProfile};for(const [k] of fields){if(typeof v[k]!=='string'){if(k==='lightupMail')continue;throw Error('設定項目が不足しています')}p[k]=v[k]}p.zip=formatZip(p.zip);p.tel=formatPhone(p.tel);d.issuer=p;if(put(PROFILE,p)){render();update();$('invProfile').open=true;$('invStatus').textContent='初期設定を読み込み、端末に保存しました。'}}catch(err){$('invStatus').textContent='初期設定を読み込めません：'+err.message}});
 }
-function resetDraft(){if(!confirm('現在の請求書の入力をリセットしますか？ 保存済み履歴と請求元の既定値は保持します。'))return;d=fresh();render();update()}
-return {init,editFromSale,transferSale,resetDraft,invoiceDates,syncInvoiceDates,openHistory,prepareHistory,calculate,plan,draw,numberOf,formatZip,formatPhone,selectedMail,roleName,normalizeRole,previewData:()=>JSON.parse(JSON.stringify(d))};
+function resetDraft(){if(!confirm('現在の請求書の入力をリセットしますか？ 保存済み履歴と請求元の既定値は保持します。'))return;d=fresh();d.sealId=seal?.id||"";render();update()}
+return {init,readySeal,editFromSale,transferSale,resetDraft,invoiceDates,syncInvoiceDates,openHistory,prepareHistory,calculate,plan,draw,numberOf,formatZip,formatPhone,selectedMail,roleName,normalizeRole,previewData:()=>JSON.parse(JSON.stringify(d))};
 })();
 NoggyInvoice.init();

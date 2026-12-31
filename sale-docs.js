@@ -45,7 +45,7 @@ window.NoggySaleDocs=(()=>{
   if(attached)return {blob:await R.getBlob(row.invoiceFile),note:data?'添付PDFを表示中':'添付PDFのみのため明細は編集できません'};
   if(!data)return {note:'転記元が見つかりません。請求書から再転記するか、PDFを添付してください。'};
   const canvas=document.createElement('canvas'),pages=[];
-  await document.fonts.ready;
+  await NoggyInvoice.readySeal(data);await document.fonts.ready;
   try{
    const plan=NoggyInvoice.plan(canvas.getContext('2d'),data);
    for(let i=0;i<plan.pages.length;i++){
