@@ -609,3 +609,38 @@ input:not([type=range]):not([type=color]):not([type=checkbox]):not([type=radio])
 #orderTable .orderNameCell{display:flex;align-items:center;gap:5px;min-width:0} #orderTable .orderNameCell .pick{flex:1;min-width:0;width:auto} #orderTable .orderNameCell .listVisibilityButton{flex:0 0 30px;width:30px;height:28px} #orderTable .orderItemHidden .pick,#orderTable .orderItemHidden input{opacity:.55} #orderTable .listVisibilityButton:disabled{opacity:.3}
 
 #orderSummary{display:flex;align-items:center;justify-content:space-between;gap:12px} #orderSummary [hidden]{display:none!important} #orderTotalVisibility{width:40px;height:36px;flex:0 0 40px} #orderTotalVisibility svg{width:22px;height:22px}
+
+/* Three lines per sale. The project and payment mark stay visible when panning. */
+#acctBody .saleHelp{font-size:11px;font-weight:500;color:#536c83}
+.saleLedger{overflow-x:auto;container-type:inline-size;max-width:100%;border:1px solid #ccdbea;border-radius:10px;background:white;overscroll-behavior-x:contain;scrollbar-width:thin}
+.saleTable{width:max-content;min-width:100%}
+#placeholder .saleRow{display:block;border:none;border-radius:0;margin:0;padding:5px 0 6px;min-height:0;height:auto;background:#fff;width:100%;text-align:left;white-space:nowrap;font:600 12px/1.25 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:0;color:#213953;box-shadow:none;cursor:pointer}
+#placeholder .saleRow:nth-child(even){background:#f5f9fd}
+#placeholder .saleRow+.saleRow{border-top:1px solid #cfdeed}
+#placeholder .saleRow:active{background:#e7f2ff;transform:none}
+#placeholder .saleRow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.saleRow .saleTitle,.saleRow .saleDates,.saleRow .saleAmounts{display:flex;align-items:center;gap:15px;padding:0 10px;height:21px}
+.saleRow .saleTitle{position:sticky;left:0;width:100cqw;gap:9px;height:25px;background:inherit}
+.saleRow .saleTitle strong{overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:750;min-width:0;margin-right:auto}
+.saleRow .saleCell{display:inline-flex;align-items:baseline;gap:4px;flex:none}
+.saleRow .saleCell small{font-size:10px;color:#536c83;font-weight:600}
+.saleRow .saleDates{gap:12px}
+.saleRow .saleDates .saleCell:nth-child(-n+3){min-width:108px}
+.saleRow .saleAmounts .saleCell{min-width:111px}
+.saleRow .saleTotal{color:#154f80;font-weight:750}
+.saleRow .saleShort{color:#b62f2f}
+.saleRow .saleOver{color:#126952}
+.salePaid,.saleOpen{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid;font-size:12px;font-weight:800}
+.salePaid{color:#c42232;background:#fff2f2}
+.saleOpen{color:#855419;background:#fff7e6;border-color:#dfc79c}
+.saleEdit{color:#56728c;font-size:18px;line-height:1}
+#saleDelete{margin-right:auto;color:#ac2334}
+#saleDelete[hidden]{display:none}
+@media(max-width:410px){.saleRow .saleDates{gap:8px}.saleRow .saleDates .saleCell:nth-child(-n+3){min-width:103px}.saleRow .saleAmounts{gap:10px}.saleRow .saleAmounts .saleCell{min-width:102px}.saleRow .saleTitle,.saleRow .saleDates,.saleRow .saleAmounts{padding:0 7px}}
+#acctDialog .acctFormFields #acctBasis{grid-column:1/-1}
+#acctDialog .acctFormFields #acctBasis[hidden]{display:none}
+.saleRow .saleDates .saleCell:nth-child(4){margin-left:auto}
+.saleRow .saleDates .saleCell:last-child{min-width:20%}
+.saleRow .saleAmounts{justify-content:space-between;padding-right:34px}
+.saleRow .saleAmounts .saleCell:last-child{min-width:78px}
+.saleRow .saleTitle{padding-right:25px}
