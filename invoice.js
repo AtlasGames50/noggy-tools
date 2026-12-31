@@ -75,10 +75,8 @@ function advanceSummary(c){
 function checkReceiptTax(){
  const rows=calculate(d).expenses.filter(isGross);
  const possible=rows.filter(r=>!r.estimated&&Math.abs(r.taxYen-Math.round(r.gross*rateOf(r)/(100+rateOf(r))))>1);
- const estimated=rows.filter(r=>r.estimated);
  const notes=[];
  if(d.expenses.some(r=>!isGross(r)&&hasValue(r.amount)))notes.push('旧明細に税込額が未入力の行があります。旧税抜額から計算したまま進めます。');
- if(estimated.length)notes.push(estimated.length+'件の立替金は税額未入力のため、税込額から税額を推定しています。');
  if(possible.length)notes.push(possible.length+'件で入力税額が税率からの目安と2円以上異なります。税率と領収書を確認してください。');
  return !notes.length||confirm(notes.join('\n')+'\n支払額は変わりません。このまま進めますか？');
 }
@@ -149,7 +147,7 @@ const labeled=(label,html,wide=false)=>'<label class="invField'+(wide?' invWide'
 function expenseFields(r,i){
  const input=(k,label)=>labeled(label,cell(k,r[k]??'',i,'expenses','text','numeric',label));
  return input('gross','支払額（税込・円）')+
-  input('receiptTax','うち消費税（円）')+
+  input('receiptTax','うち消費税（任意・円）')+
   '<small class="invWide" style="color:#476078;line-height:1.55" data-receipt-info="'+i+'"></small>';
 }
 function renderRows(k){const box=$('inv-'+k),rows=d[k];if(!rows.length){box.innerHTML='<div class="invEmpty">'+(k==='labor'?'撮影助手費の明細を追加できます。':k==='equipment'?'機材費の明細はありません。':'立替金の明細はありません。')+'</div>';return}
@@ -283,7 +281,7 @@ d.expenses.forEach((r,i)=>{
  info.style.color='#476078';
  const row=receiptLine(r);
  input.placeholder=hasValue(r.gross)?'目安 '+Math.round(row.gross*rateOf(r)/(100+rateOf(r))):'任意';
- info.textContent=!hasValue(r.gross)?'領収書の税込額を入力してください。税率が混在する場合は税率別に明細を追加します。':row.error?'税込額と税額を確認してください。':'税抜 '+yen(row.amount)+' ／ '+(row.estimated?'推定税額 ':'記載税額 ')+yen(row.taxYen)+(row.estimated?'　領収書に税額があれば入力してください。':'');
+ info.textContent=!hasValue(r.gross)?'領収書の税込額を入力してください。税率が混在する場合は税率別に明細を追加します。':row.error?'税込額と税額を確認してください。':'税抜 '+yen(row.amount)+' ／ '+(row.estimated?'推定税額 ':'記載税額 ')+yen(row.taxYen);
 });
 for(const k of ['labor','equipment'])d[k].forEach((r,i)=>{const o=$('invoice').querySelector('[data-amount="'+k+':'+i+'"]');if(o)o.textContent=yen(lineYen(r))});
 const sums=[['合計',c.base],['消費税（10%）',c.tax]];sums.push(...advanceSummary(c));sums.push([totalLabel(c),c.total]);$('invSummary').innerHTML=sums.map(([k,v],i)=>'<div class="invFoot '+(i===sums.length-1?'invGrand':'')+'"><span>'+k+'</span><strong>'+yen(v)+'</strong></div>').join('');if(save)put(KEY,d);window.NoggyPreview?.refresh('invoice')}
