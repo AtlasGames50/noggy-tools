@@ -660,3 +660,52 @@ input:not([type=range]):not([type=color]):not([type=checkbox]):not([type=radio])
  .saleRow .saleDates .saleCell small{font-size:9px}
  .saleRow .saleTitle strong{font-size:11px}
 }
+.saleTools{display:grid;grid-template-columns:42fr 58fr;gap:6px;margin:9px 0}
+#placeholder .saleTools select{min-width:0;width:100%;max-width:100%;height:37px;padding:0 4px;font-size:12px;font-weight:650;color:#294e72;background-color:white;border:1px solid #adc5dd;border-radius:9px}
+.saleWrap{display:grid;grid-template-columns:1fr}
+.saleWrap+.saleWrap{border-top:1px solid #cfdeed}
+#placeholder .saleWrap:nth-child(even) .saleRow{background:#f5f9fd}
+#placeholder .saleWrap .saleRow,.saleDocBar{grid-area:1/1}
+#placeholder .saleWrap .saleRow{padding-block:3px;min-height:85px}
+.saleDocBar{position:sticky;left:0;z-index:1;align-self:stretch;width:100cqw;display:grid;grid-template-rows:1fr 1fr;justify-items:end;pointer-events:none}
+#placeholder .saleDocBar button{pointer-events:auto;min-height:0;width:49px;padding:0;font-size:12px;font-weight:700;border-radius:0;border:0;border-left:1px solid #cedfee;color:#285786;background:#edf5fe;box-shadow:none}
+#placeholder .saleDocBar button+button{color:#196767;background:#eaf7f6;border-top:1px solid #cedfee}
+#placeholder .saleDocBar button:active{background:#cadeef}
+.saleWrap .saleTitle,.saleWrap .saleDates{width:calc(100cqw - 49px)}
+.saleWrap .saleAmounts{padding-right:62px}
+@container(max-width:440px){
+ .saleWrap .saleDates{font-size:10.5px;gap:3px;padding:0 4px}
+ .saleWrap .saleDates .saleCell{gap:2px}
+ .saleWrap .saleDates small{font-size:9px}
+ .saleWrap .saleTitle{gap:3px;padding:0 4px;font-size:10.5px}
+ .saleWrap .saleTitle strong{font-size:11px}
+ .saleWrap .saleTitle .saleReg{font-size:10px}
+}
+@container(max-width:340px){
+ .saleWrap .saleDates{font-size:9px;letter-spacing:-.32px}
+ .saleWrap .saleDates .saleCell{gap:1px}
+ .saleWrap .saleDates small{font-size:8px}
+}
+dialog.saleDocs{width:min(94vw,760px);max-width:96vw;max-height:90dvh;padding:0;overflow:hidden;background:white;border:1px solid #cedfee;border-radius:16px;color:#253e56}
+.saleDocs[open]{display:flex;flex-direction:column}
+.saleDocs::backdrop{background:#1d355866}
+.saleDocs header,.docFiles>div,.docInputs,.docLinks{display:flex;align-items:center;gap:6px}
+.saleDocs header{justify-content:space-between;flex:none;padding:12px;border-bottom:1px solid #dde7ef}
+.saleDocs strong,.docFiles span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1}
+.saleDocs section{overflow:auto;padding:12px}
+.saleDocs button,.saleDocs .quiet,.saleDocs a{font-size:13px;min-height:38px;padding:6px 7px;white-space:nowrap}
+.docInputs button,.docLinks a{flex:1}
+.saleDocs p,.saleDocs small,.docFiles span{font-size:12px;overflow-wrap:anywhere}
+.docLinks[hidden]{display:none}
+.docLinks a{display:grid;place-items:center;background:#32618c;color:white;text-decoration:none;border-radius:9px}
+.docView iframe{display:block;width:100%;height:44dvh;border:1px solid #dee8f1;margin:10px 0}
+.docFiles>div{border-top:1px solid #d9e3ec;padding:5px 0}
+.saleDocs small{display:block;margin-top:8px;color:#516781}
+#placeholder .acctHeadActions #expenseMenuToggle{position:static;width:39px;height:38px;min-height:0;border-radius:9px;box-shadow:none;gap:0;padding:0}
+#placeholder .acctHeadActions #expenseMenuToggle svg{display:none}
+#placeholder .acctHeadActions #expenseMenuToggle span{font-size:12px}
+@media(max-width:355px){#placeholder .acctHeadActions #expenseMenuToggle{width:32px}#placeholder .acctHeadActions select{max-width:78px}}
+.docNav{display:flex;align-items:center;justify-content:space-between;font-size:12px;margin:7px 0}
+.docNav .quiet{padding:5px 14px}
+.docNav button:disabled{opacity:.4}
+.docView canvas{display:block;width:100%;height:auto;border:1px solid #d0deee;margin-bottom:10px}

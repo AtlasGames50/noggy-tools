@@ -7,7 +7,7 @@ window.NoggyReceipts=(()=>{
  const digest=async blob=>hex(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()));
  const valid=r=>r&&/^[0-9a-f]{64}$/.test(r.id)&&Object.hasOwn(TYPES,r.type)&&r.ext===TYPES[r.type]&&Number.isInteger(r.size)&&r.size>0&&r.size<=MAX;
  function refs(row){return Array.isArray(row?.receipts)?row.receipts.filter(valid):[]}
- function allRefs(state){return [...new Map(['expenses','advances'].flatMap(k=>(Array.isArray(state?.[k])?state[k]:[]).flatMap(refs)).map(r=>[r.id,r])).values()]}
+ function allRefs(state){return [...new Map(['sales','expenses','advances'].flatMap(k=>(Array.isArray(state?.[k])?state[k]:[]).flatMap(row=>valid(row.invoiceFile)?[...refs(row),row.invoiceFile]:refs(row))).map(r=>[r.id,r])).values()]}
  async function kind(file){const b=new Uint8Array(await file.slice(0,32).arrayBuffer());const str=(a,z)=>String.fromCharCode(...b.slice(a,z));
   if(b[0]===255&&b[1]===216&&b[2]===255)return 'image/jpeg';
   if([137,80,78,71,13,10,26,10].every((v,i)=>b[i]===v))return 'image/png';
