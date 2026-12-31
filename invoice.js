@@ -70,7 +70,7 @@ function calculate(x){
 function advanceSummary(c){
  if(!c.expenses.length)return [];
  if(!c.expenses.some(isGross))return [['立替金合計',c.expense],[taxLabel(c),c.expenseTax]];
- return [['立替金（税込）',c.advance],...c.breakdown.map(r=>['うち立替消費税（'+r.rate+'%）'+(r.estimated?' 概算':''),r.vat])];
+ return [['立替金（税込）',c.advance]];
 }
 function checkReceiptTax(){
  const rows=calculate(d).expenses.filter(isGross);
