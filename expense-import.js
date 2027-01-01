@@ -184,8 +184,7 @@ window.NoggyImport=(()=>{
    const duplicate=history.some(x=>x.date===r.date&&Number(x.amount)===Number(r.amount));
    el.innerHTML=`<label class="taxCheck"><input type="checkbox" name="include"> 登録する ${duplicate?'（同日・同額あり）':''}</label>
     <small>${esc(r.hint||'')}</small>
-    <div class="taxBar"><label>登録先<select name="kind"><option value="expenses">経費</option><option value="advances">立替</option></select></label>
-    <label>日付<input name="date" type="date" value="${esc(r.date)}" required></label></div>
+    <label>日付<input name="date" type="date" value="${esc(r.date)}" required></label>
     <label>店舗・内容・区間<input name="content" value="${esc(r.content)}" required></label>
     <div class="taxBar"><label>金額（円）<input name="amount" type="number" inputmode="numeric" min="1" value="${esc(r.amount)}" required></label>
     <label>事業割合（%）<input name="rate" type="number" min="0" max="100" step="any" value="${esc(rateFor(r.category)||'')}" required></label></div>
@@ -349,7 +348,7 @@ window.NoggyImport=(()=>{
      if(!t.reportValidity())return;
      values[t.name]=t.value.trim();
     }
-    const {kind,date,category,amount,rate,content,method}=values;
+    const kind='expenses',{date,category,amount,rate,content,method}=values;
     if(!validDate(date)||!content){status.textContent='日付と内容を確認してください';el.scrollIntoView();return}
     const id=el.dataset.source;
     if(saved.has(localRefs.get(id)?.id||id)||[...history,...batch.map(b=>b.row)].some(x=>x.date===date&&Number(x.amount)===Number(amount)))possible=true;
